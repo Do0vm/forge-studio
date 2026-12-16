@@ -1,0 +1,15 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests (standard library only)
+        run: python -m unittest discover -s tests -v
+      - name: JavaScript syntax
+        shell: bash
+        run: for f in web/*.js; do node --check "$f"; done

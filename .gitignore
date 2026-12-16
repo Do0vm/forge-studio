@@ -1,0 +1,9 @@
+# settings, recent folders and save backups (your machine only)
+data/
+.testdata/
+# the Studio app window's browser profile
+.profile/
+__pycache__/
+*.pyc
+*.bak*
+.env

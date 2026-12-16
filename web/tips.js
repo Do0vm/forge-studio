@@ -1,0 +1,28 @@
+/* Plain-English hover explanations. t = title, p = what it is, w = why it matters. Explain mode (F1 or the ? button) shows
+   them on hover; with it off, only short labels show. */
+window.TIPS = {
+  explain: {t: 'Explain mode', p: 'When on, hovering anything shows what it is and why it matters. Press F1 to toggle.', w: 'Learn the tool by pointing at it; experts can switch it off.'},
+  model: {t: 'Model', p: 'Which AI answers in the chat. Green dot = runs on this PC (Ollama, free, private). Blue dot = Claude in the cloud (sends the files you attach to Anthropic). Grey = offline demo.', w: 'Switch any time; the conversation carries over.'},
+  explorer: {t: 'Explorer', p: 'The folders you opened as workspaces. Studio can only read and save files inside these folders.', w: 'Keeps the AI and the editor away from the rest of your PC.'},
+  search: {t: 'Search', p: 'Find text across every file in a workspace.', w: 'Faster than opening files one by one.'},
+  graph: {t: 'Node graph', p: 'Your code as a network. Files mode: each dot is a file, lines are imports. Functions mode: each dot is a function or class, lines are calls.', w: 'See what depends on what before you change it. Big, busy hubs are where bugs spread.'},
+  city: {t: '3D architecture', p: 'City: each folder is a district, each file a tower (height = lines of code, colour = language). Layers: files stacked by how far they sit from an entry point.', w: 'Spot the giant files, the tangled folders and the layering of your app at a glance.'},
+  chat: {t: 'AI chat', p: 'Ask about your code. Attach files or a selection as context. The AI can only suggest edits; you review a diff and apply it to the editor, then save yourself.', w: 'The model never writes to disk or runs commands: you stay in control.'},
+  models: {t: 'Models', p: 'Manage local Ollama models: download, unload from memory, delete. Start or stop Ollama here; Studio never starts it on its own.', w: 'Local models are free and private; unloading frees memory and GPU.'},
+  harness: {t: 'Harness Forge', p: 'Link to Harness Forge OS: see its agent projects, open one as a workspace, run its behaviour tests, open it in the Forge.', w: 'Build an agent in the Forge, read and edit its code here, test it in both.'},
+  settings: {t: 'Settings', p: 'Paths (Harness Forge, Ollama), how much code goes to the AI, editor font size.', w: ''},
+  problems: {t: 'Problems', p: 'Syntax errors found while mapping the code (Python is checked exactly).', w: 'Click to jump to the line.'},
+  output: {t: 'Output', p: 'Log of what Studio did: saves, model downloads, test runs.', w: 'Your audit trail for this session.'},
+  ctx_files: {t: 'Context', p: 'What the AI sees with your question: attached files, your selection, and optionally a summary of the project architecture.', w: 'Small, relevant context gives better answers. Secret files (.env, keys) are never sent; secret-looking strings are masked.'},
+  arch_ctx: {t: 'Architecture summary', p: 'A short map of the project (largest files, most-imported files) added to the AI context.', w: 'Helps the AI answer "where should this go?" questions without reading every file.'},
+  edit_block: {t: 'Edit proposal', p: 'A change the AI suggests: find this exact text, replace it with that. Review shows the diff. Apply changes the open editor only; Ctrl+S saves.', w: 'Nothing touches disk until you save, and every save keeps a backup copy.'},
+  cloud: {t: 'Cloud model', p: 'Claude runs on Anthropic\'s servers: the question and the attached context leave this PC.', w: 'Use a local model for code you can\'t share.'},
+  layer: {t: 'Layer', p: 'How many import steps a file is from an entry point (a file nothing else imports). Layer 0 = entry points, higher = deeper building blocks.', w: 'Healthy apps import downwards; arrows going back up are design smells.'},
+  fanin: {t: 'Imported by', p: 'How many files import this one.', w: 'High numbers mean many files break if this one changes.'},
+  cx: {t: 'Complexity', p: 'Rough count of decision points (if, loops, try, and/or) in the code.', w: 'High-complexity functions are harder to test and change.'},
+  ollama_srv: {t: 'Ollama server', p: 'The local program that runs open models. Start only when you need it; Studio stops the one it started when you press Stop or close Studio.', w: 'No AI running in the background using your memory or network.'},
+  pull: {t: 'Download a model', p: 'Fetches a model from the Ollama library to this PC (several GB). Good coding picks: qwen2.5-coder:7b, qwen3:8b.', w: 'Bigger models answer better but need more memory; 7-8B suits a 8 GB GPU.'},
+  unload: {t: 'Unload', p: 'Frees the model from memory/GPU now (it stays downloaded).', w: 'Handy before gaming or rendering.'},
+  evals: {t: 'Behaviour tests', p: 'The Forge project\'s evals: must call this tool, must ask before that, must never run that. Runs with the free mock model.', w: 'Proves the guardrails still hold after you edit the code.'},
+  forge_link: {t: 'Forge connection', p: 'Studio talks to Harness Forge OS on this PC (127.0.0.1:8820). Nothing leaves the machine.', w: ''},
+};

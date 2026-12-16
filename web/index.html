@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forge Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header id="titlebar">
+  <div class="tb-left">
+    <img src="icon.svg" class="tb-logo" alt="">
+    <nav id="menubar" role="menubar"></nav>
+  </div>
+  <button id="cmdbox" data-tipt="Search files and commands (Ctrl+P files · Ctrl+Shift+P commands)"><span class="ic">⌕</span><span id="cmdlabel">Forge Studio</span><kbd>Ctrl+P</kbd></button>
+  <div class="tb-right">
+    <div id="modelpick" class="dd" data-tip="model"></div>
+    <button class="tbtn" id="explainbtn" data-tip="explain">? Explain</button>
+  </div>
+</header>
+<div id="main">
+  <nav id="activity" role="tablist" aria-label="Views"></nav>
+  <aside id="side"><div id="sidehead"></div><div id="sidebody"></div></aside>
+  <div class="sash" id="sash-side" data-tipt="Drag to resize"></div>
+  <section id="center">
+    <div id="tabs" role="tablist"></div>
+    <div id="crumbs"></div>
+    <div id="views"></div>
+    <div class="sash h" id="sash-panel"></div>
+    <div id="panel">
+      <div id="panelhead"></div>
+      <div id="panelbody"></div>
+    </div>
+  </section>
+  <div class="sash" id="sash-chat"></div>
+  <aside id="chat"></aside>
+</div>
+<footer id="statusbar"></footer>
+<div id="palette" hidden><div class="pal-box"><input id="palin" autocomplete="off" spellcheck="false"><div id="pallist"></div></div></div>
+<div id="menu" hidden></div>
+<div id="tip" hidden></div>
+<div id="toasts"></div>
+<div id="dialog" hidden><div class="dlg"></div></div>
+<script src="vendor/three.min.js"></script>
+<script src="tips.js"></script>
+<script src="core.js"></script>
+<script src="editor.js"></script>
+<script src="explorer.js"></script>
+<script src="graph.js"></script>
+<script src="city.js"></script>
+<script src="chat.js"></script>
+<script src="panels.js"></script>
+</body>
+</html>
