@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   const {ST, $, esc, api, toast, cmd, openTab, base, rootOf, graphFor} = Studio;
-  const PAL = ['#3ccfff', '#f5e30f', '#ff7ab6', '#4be08a', '#ffa94d', '#b18cff', '#5a8cff', '#ff5a67', '#7de3d1', '#e2c08d'];
-  const LANGC = {python: '#5aa9ff', javascript: '#f5e30f', typescript: '#3c9cff', html: '#ff7b54', css: '#b18cff', json: '#e2c08d', markdown: '#3ccfff', lua: '#7de3d1', csharp: '#4be08a', cpp: '#ff7ab6', c: '#ff7ab6', rust: '#ffa94d', go: '#7de3d1'};
+  const PAL = ['#ffffff', '#bdbdbd', '#8f8f8f', '#e2e2e2', '#6e6e6e', '#a6a6a6', '#d0d0d0', '#7f7f7f', '#f0f0f0', '#5e5e5e'];  // thermal: grey levels per group
+  const LANGC = {python: '#8f8f8f', javascript: '#e2e2e2', typescript: '#e2e2e2', html: '#bdbdbd', css: '#f0f0f0', json: '#d0d0d0', markdown: '#7f7f7f', lua: '#e2e2e2', csharp: '#bdbdbd', cpp: '#bdbdbd', c: '#bdbdbd', rust: '#f0f0f0', go: '#e2e2e2'};
 
   function build(g, mode, focus, filter) {
     const top = p => (p.includes('/') ? p.split('/')[0] : '(root)');
@@ -103,17 +103,17 @@
       c.save(); c.translate(T.cam.x, T.cam.y); c.scale(k, k);
       const foc = T.hover || T.sel; const nb = new Set(); if (foc) { nb.add(foc.id); edges.forEach(e => { if (nodes[e.a] === foc) nb.add(nodes[e.b].id); if (nodes[e.b] === foc) nb.add(nodes[e.a].id); }); }
       for (const e of edges) { const p = nodes[e.a], q = nodes[e.b]; const on = foc && (p === foc || q === foc);
-        c.strokeStyle = on ? (p === foc ? '#f5e30f' : '#3ccfff') : foc ? 'rgba(120,120,135,.08)' : 'rgba(150,150,170,.22)'; c.lineWidth = (on ? 1.8 : 1) * Math.min(3, 0.7 + Math.log2(1 + e.w) * 0.5) / Math.max(0.6, k * 0.8);
+        c.strokeStyle = on ? (p === foc ? '#3dff6a' : '#ffffff') : foc ? 'rgba(120,120,135,.08)' : 'rgba(150,150,170,.22)'; c.lineWidth = (on ? 1.8 : 1) * Math.min(3, 0.7 + Math.log2(1 + e.w) * 0.5) / Math.max(0.6, k * 0.8);
         c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
         if ((on || k > 1.1) && !(foc && !on)) { const ang = Math.atan2(q.y - p.y, q.x - p.x), tx = q.x - Math.cos(ang) * (q.r + 2), ty = q.y - Math.sin(ang) * (q.r + 2), s = 5 / Math.max(.7, k * .8); c.fillStyle = c.strokeStyle; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx - Math.cos(ang - .45) * s, ty - Math.sin(ang - .45) * s); c.lineTo(tx - Math.cos(ang + .45) * s, ty - Math.sin(ang + .45) * s); c.fill(); } }
       for (const n of nodes) { const dim = foc && !nb.has(n.id);
         c.globalAlpha = dim ? 0.18 : 1; c.beginPath(); c.arc(n.x, n.y, n.r, 0, Math.PI * 2);
         c.fillStyle = n.data.error ? '#ff5a67' : n.color; c.fill(); c.lineWidth = 2 / k; c.strokeStyle = '#1e1e23'; c.stroke();
         if (n.kind === 'symbol' && n.data.kind === 'class') { c.lineWidth = 1.5 / k; c.strokeStyle = '#fff'; c.stroke(); }
-        if (n === T.sel || n.seed) { c.beginPath(); c.arc(n.x, n.y, n.r + 4 / k, 0, Math.PI * 2); c.strokeStyle = '#f5e30f'; c.lineWidth = 2 / k; c.stroke(); }
+        if (n === T.sel || n.seed) { c.beginPath(); c.arc(n.x, n.y, n.r + 4 / k, 0, Math.PI * 2); c.strokeStyle = '#3dff6a'; c.lineWidth = 2 / k; c.stroke(); }
         c.globalAlpha = 1; }
       if (T.labels) { c.textBaseline = 'middle'; for (const n of nodes) { const big = n.r * k > 9 || k > 1.3 || (foc && nb.has(n.id)); if (!big || (foc && !nb.has(n.id))) continue;
-        c.font = `${(n === foc ? 600 : 400)} ${12 / k}px Segoe UI`; c.fillStyle = n === foc ? '#f5e30f' : '#dfdfe4'; c.strokeStyle = 'rgba(30,30,35,.9)'; c.lineWidth = 3 / k; c.strokeText(n.label, n.x + n.r + 4 / k, n.y); c.fillText(n.label, n.x + n.r + 4 / k, n.y); } }
+        c.font = `${(n === foc ? 600 : 400)} ${12 / k}px Segoe UI`; c.fillStyle = n === foc ? '#3dff6a' : '#dfdfe4'; c.strokeStyle = 'rgba(30,30,35,.9)'; c.lineWidth = 3 / k; c.strokeText(n.label, n.x + n.r + 4 / k, n.y); c.fillText(n.label, n.x + n.r + 4 / k, n.y); } }
       c.restore();
     }
     function bind() {

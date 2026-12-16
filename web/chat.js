@@ -6,13 +6,13 @@
 
   function ui() {
     $('#chat').innerHTML = `<div class="chead"><span class="ttl" data-tip="chat">AI CHAT</span><span class="chip c" id="cmodel" style="cursor:pointer" data-tip="model"></span>
-      <span class="acts"><button class="iconbtn" id="cnew" data-tipt="New chat">＋</button><button class="iconbtn" id="cclose" data-tipt="Hide (Ctrl+Alt+I)">✕</button></span></div>
+      <span class="acts"><button class="iconbtn" id="clive" data-tipt="AI live view: a 3D view of each request (context sent, token stream, edit targets)">◎</button><button class="iconbtn" id="cnew" data-tipt="New chat">＋</button><button class="iconbtn" id="cclose" data-tipt="Hide (Ctrl+Alt+I)">✕</button></span></div>
       <div id="msgs"></div><div class="cloudwarn" id="cwarn" hidden data-tip="cloud">☁ Cloud model: your question and the attached context go to Anthropic.</div>
       <div class="ctxbar" id="ctx" data-tip="ctx_files"></div>
       <div class="composer"><div class="box"><textarea id="cin" placeholder="Ask about your code… (Enter to send, Shift+Enter for a new line)"></textarea>
         <div class="bar"><button class="btn sm" id="cattach" data-tipt="Attach a file as context">＋ File</button><span class="small dim" id="ccount"></span><span class="sp"></span>
         <button class="btn sm danger" id="cstop" hidden>■ Stop</button><button class="btn pri sm" id="csend">Send ↵</button></div></div></div>`;
-    $('#cnew').onclick = newChat; $('#cclose').onclick = () => Studio.toggleChat(false); $('#cmodel').onclick = () => Studio.openModelList();
+    $('#cnew').onclick = newChat; $('#clive').onclick = () => Studio.runCmd('aiLive'); $('#cclose').onclick = () => Studio.toggleChat(false); $('#cmodel').onclick = () => Studio.openModelList();
     $('#csend').onclick = () => send(); $('#cstop').onclick = () => C.busy && C.busy.abort();
     $('#cattach').onclick = attachPicker;
     const inp = $('#cin'); inp.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
@@ -113,15 +113,18 @@
     const a = {role: 'assistant', content: '', streaming: true, model: m.label}; C.msgs.push(a); drawMsgs();
     const hist = C.msgs.filter(x => !x.streaming && !x.error).map(x => ({role: x.role, content: x.content}));
     const ctl = new AbortController(); C.busy = ctl; $('#cstop').hidden = false; $('#csend').disabled = true; let last = 0;
+    if (Studio.aiviz) Studio.aiviz.begin({model: m.label, provider: m.provider, files: files.map(f => f.rel || f.path), sel: sel ? `${sel.start}-${sel.end}` : null, arch: archRoot});
     log(`ask ${m.label}: ${text.slice(0, 80)}${files.length ? ' [+' + files.length + ' file' + (files.length > 1 ? 's' : '') + ']' : ''}`);
     try {
       await stream('/api/chat', {model: ST.model, messages: hist, context: {files, selection: sel, arch: archRoot}}, ev => {
+        if (Studio.aiviz) { if (ev.t === 'meta') Studio.aiviz.meta(ev); }
         if (ev.t === 'meta') { a.meta = `${(ev.context_chars / 1000).toFixed(1)}k chars context${ev.skipped.length ? ' · skipped: ' + ev.skipped.join(', ') : ''}`; }
-        else if (ev.t === 'chunk') { a.content += ev.text; if (Date.now() - last > 60) { last = Date.now(); drawMsgs(); } }
+        else if (ev.t === 'chunk') { a.content += ev.text; if (Studio.aiviz) Studio.aiviz.chunk(a.content); if (Date.now() - last > 60) { last = Date.now(); drawMsgs(); } }
         else if (ev.t === 'error') a.error = ev.error;
         else if (ev.t === 'done') a.meta = (a.meta ? a.meta + ' · ' : '') + (ev.ms / 1000).toFixed(1) + ' s';
       }, ctl.signal);
     } catch (e) { if (e.name !== 'AbortError') a.error = e.message; else a.meta = (a.meta || '') + ' · stopped'; }
+    if (Studio.aiviz) Studio.aiviz.end({error: a.error, stopped: /stopped/.test(a.meta || '')});
     a.streaming = false; C.busy = null; $('#cstop').hidden = true; $('#csend').disabled = false; drawMsgs();
     if (a.error) log('AI error: ' + a.error, 'err');
   }

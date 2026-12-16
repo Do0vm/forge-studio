@@ -23,7 +23,7 @@ SECRET_NAMES = re.compile(r"(^\.env(\..*)?$|\.pem$|\.key$|\.pfx$|\.p12$|^id_(rsa
 SECRET_TEXT = re.compile(r"(sk-[A-Za-z0-9_\-]{16,}|sk-ant-[A-Za-z0-9_\-]{10,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
                          r"xox[bap]-[A-Za-z0-9\-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|"
                          r"(?i:(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['\"]?[^\s'\"]{6,}))")
-SETTABLE = {"forge_dir", "forge_url", "ollama_exe", "pylib", "explain", "font_size", "model", "ctx_local", "ctx_cloud", "theme_glow"}
+SETTABLE = {"forge_dir", "forge_url", "ollama_exe", "pylib", "explain", "font_size", "model", "ctx_local", "ctx_cloud", "theme_glow", "ai_live"}
 
 
 def _default_forge():
@@ -230,6 +230,8 @@ class H(BaseHTTPRequestHandler):
                     out.append(dict(name=e.name, path=e.path, dir=e.is_dir(), size=0 if e.is_dir() else e.stat().st_size,
                                     secret=(not e.is_dir()) and secret_file(e.name), lang=None if e.is_dir() else analyze.lang_of(e.name)))
                 return self._json({"path": p, "items": out[:3000]})
+            if u.path == "/api/dirs":
+                return self._json(list_dirs(q.get("path", "")))
             if u.path == "/api/exists":
                 p = inside(q.get("path"))
                 return self._json({"path": p, "exists": os.path.isfile(p)})
@@ -413,6 +415,36 @@ def search(root, q, case=False, limit=400):
         except OSError:
             pass
     return {"results": out, "files": files}
+
+
+def list_dirs(path):
+    """In-app folder browser: folder names only (no files, no contents), so you can pick a project to open."""
+    if not path:
+        drives = [f"{c}:\\" for c in "CDEFGHIJKLMNOPQRSTUVWXYZ" if os.path.isdir(f"{c}:\\")] if os.name == "nt" else ["/"]
+        return {"path": "", "parent": None, "dirs": [{"name": d, "path": d} for d in drives]}
+    if len(path) == 2 and path[1] == ":":
+        path += "\\"  # "E:" alone means the current folder on E:, not the drive
+    p = os.path.realpath(path)
+    if not os.path.isdir(p):
+        raise ValueError("not a folder")
+    out = []
+    try:
+        with os.scandir(p) as it:
+            for e in it:
+                if e.is_dir(follow_symlinks=False) and not e.name.startswith(("$", ".")) and e.name not in ("System Volume Information",):
+                    out.append({"name": e.name, "path": e.path})
+    except PermissionError:
+        pass
+    out.sort(key=lambda d: d["name"].lower())
+    parent = os.path.dirname(p.rstrip("\\/")) if os.path.splitdrive(p)[1].strip("\\/") else ""
+    if parent and not parent.endswith(("\\", "/")) and len(parent) == 2:
+        parent += "\\"
+    try:
+        root_allowed(p); openable = True
+    except ValueError:
+        openable = False
+    return {"path": p, "parent": parent, "dirs": out[:500], "openable": openable,
+            "project": any(os.path.exists(os.path.join(p, m)) for m in (".git", "package.json", "pyproject.toml", "requirements.txt", "server.py", "README.md"))}
 
 
 def pick_folder():

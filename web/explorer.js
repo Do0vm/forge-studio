@@ -7,11 +7,22 @@
   async function openFolder(path) {
     if (!path) {
       const pick = await new Promise(res => dialog(`<h2>Open folder</h2><p class="muted">Studio can read and save files only inside folders you open here.</p>
-        <div class="row"><button class="btn pri" id="pickbtn">Browse…</button><span class="muted small">opens the Windows folder picker</span></div>
+        <div class="label">BROWSE</div><div class="fbrowse"><div class="fbpath" id="fbpath"></div><div class="fblist" id="fblist"></div></div>
         <label class="field"><span>Or type a path</span><input type="text" id="pathin" placeholder="E:\\my-project"></label>
         ${ST.settings.recent && ST.settings.recent.length ? `<div class="label" style="margin-top:10px">Recent</div><div class="recent">${ST.settings.recent.map(r => `<div class="tr" data-r="${esc(r)}"><span class="fi dir">▣</span><span class="nm">${esc(r)}</span></div>`).join('')}</div>` : ''}
         <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn pri" id="okbtn">Open</button></div>`, (el, close) => {
-        el.querySelector('#pickbtn').onclick = async () => { const r = await api('/api/pick-folder', {}).catch(e => ({error: e.message})); if (r.path) { close(); res(r.path); } else if (r.error) toast(r.error, 'err'); };
+        const pin = el.querySelector('#pathin');
+        const nav = async path => {
+          let r; try { r = await api('/api/dirs?path=' + encodeURIComponent(path || '')); } catch (e) { return toast(e.message, 'err'); }
+          if (r.path) pin.value = r.path;
+          el.querySelector('#fbpath').innerHTML = (r.path ? `<button class="btn sm" data-fb="${esc(r.parent || '')}">↑ UP</button><span class="fbcur">${esc(r.path)}</span>${r.project ? '<span class="pill ok">PROJECT</span>' : ''}${r.openable ? '<button class="btn pri sm" id="fbopen">OPEN THIS FOLDER</button>' : '<span class="small dim">can\'t open a drive or system folder: go deeper</span>'}` : '<span class="fbcur">THIS PC</span>');
+          el.querySelector('#fblist').innerHTML = r.dirs.map(d => `<div class="tr" data-fb="${esc(d.path)}"><span class="fi dir">▣</span><span class="nm">${esc(d.name)}</span></div>`).join('') || '<div class="empty">no sub-folders</div>';
+          el.querySelectorAll('[data-fb]').forEach(x => x.onclick = () => nav(x.dataset.fb));
+          const o = el.querySelector('#fbopen'); if (o) o.onclick = () => { close(); res(r.path); };
+        };
+        let start = (ST.settings.recent && ST.settings.recent[0] && ST.settings.recent[0].replace(/[\\/][^\\/]+[\\/]?$/, '')) || '';
+        if (/^[A-Za-z]:$/.test(start)) start += '\\';
+        nav(start);
         el.querySelector('#okbtn').onclick = () => { const v = el.querySelector('#pathin').value.trim(); close(); res(v || null); };
         el.querySelector('#pathin').onkeydown = e => { if (e.key === 'Enter') el.querySelector('#okbtn').click(); };
         el.querySelectorAll('[data-r]').forEach(d => d.onclick = () => { close(); res(d.dataset.r); });

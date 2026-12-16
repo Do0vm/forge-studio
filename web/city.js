@@ -3,12 +3,12 @@
 (function () {
   'use strict';
   const {ST, esc, toast, cmd, openTab, base, rootOf, graphFor} = Studio;
-  const LANGC = {python: 0x5aa9ff, javascript: 0xf5e30f, typescript: 0x3c9cff, html: 0xff7b54, css: 0xb18cff, json: 0xe2c08d, markdown: 0x3ccfff, lua: 0x7de3d1, csharp: 0x4be08a, cpp: 0xff7ab6, c: 0xff7ab6, rust: 0xffa94d, go: 0x7de3d1, java: 0xffa94d, shell: 0x9a9aa5, powershell: 0x5a8cff, batch: 0x9a9aa5, yaml: 0xe2c08d, toml: 0xe2c08d, sql: 0x4be08a, text: 0x6c6c77};
+  const LANGC = {python: 0xffffff, javascript: 0xc4c4c4, typescript: 0x8c8c8c, html: 0xe4e4e4, css: 0x6a6a6a, json: 0xa8a8a8, markdown: 0xd2d2d2, lua: 0x7a7a7a, csharp: 0xffffff, cpp: 0xc4c4c4, c: 0x8c8c8c, rust: 0xe4e4e4, go: 0x6a6a6a, java: 0xa8a8a8, shell: 0xd2d2d2, powershell: 0x7a7a7a, batch: 0xffffff, yaml: 0xc4c4c4, toml: 0x8c8c8c, sql: 0xe4e4e4, text: 0x6a6a6a};
   const hex = n => '#' + n.toString(16).padStart(6, '0');
 
   function label(text, color, size) {
     const c = document.createElement('canvas'), x = c.getContext('2d'), fs = 44; x.font = `600 ${fs}px Segoe UI`; const w = Math.ceil(x.measureText(text).width) + 24;
-    c.width = w; c.height = fs + 20; x.font = `600 ${fs}px Segoe UI`; x.fillStyle = 'rgba(18,18,21,.75)'; x.fillRect(0, 0, w, c.height); x.fillStyle = color || '#3ccfff'; x.textBaseline = 'middle'; x.fillText(text, 12, c.height / 2 + 2);
+    c.width = w; c.height = fs + 20; x.font = `600 ${fs}px Segoe UI`; x.fillStyle = 'rgba(18,18,21,.75)'; x.fillRect(0, 0, w, c.height); x.fillStyle = color || '#ffffff'; x.textBaseline = 'middle'; x.fillText(text, 12, c.height / 2 + 2);
     const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t, depthTest: false, transparent: true}));
     s.scale.set(w / c.height * (size || 1), size || 1, 1); s.renderOrder = 10; return s;
   }
@@ -38,11 +38,11 @@
     T.statusRight = () => T.files ? `<span class="si">${T.files.length} towers · ${T.edgeCount || 0} arcs</span>` : '';
 
     function init() {
-      const R = T.renderer = new THREE.WebGLRenderer({antialias: true, alpha: false}); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setClearColor(0x16161a);
+      const R = T.renderer = new THREE.WebGLRenderer({antialias: true, alpha: false}); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setClearColor(0x000000);
       T.wrap.prepend(R.domElement);
-      const S = T.scene = new THREE.Scene(); S.fog = new THREE.Fog(0x16161a, 120, 420);
+      const S = T.scene = new THREE.Scene(); S.fog = new THREE.Fog(0x000000, 120, 420);
       T.cam = new THREE.PerspectiveCamera(45, 1, 0.1, 2000);
-      S.add(new THREE.HemisphereLight(0xcfe8ff, 0x202028, 0.75)); const d = new THREE.DirectionalLight(0xffffff, 0.85); d.position.set(60, 120, 40); S.add(d); const d2 = new THREE.DirectionalLight(0x3ccfff, 0.25); d2.position.set(-80, 40, -60); S.add(d2);
+      S.add(new THREE.HemisphereLight(0xcfe8ff, 0x202028, 0.75)); const d = new THREE.DirectionalLight(0xffffff, 0.85); d.position.set(60, 120, 40); S.add(d); const d2 = new THREE.DirectionalLight(0xffffff, 0.25); d2.position.set(-80, 40, -60); S.add(d2);
       T.orbit = {theta: 0.8, phi: 0.95, r: 90, target: new THREE.Vector3()};
       T.ray = new THREE.Raycaster(); T.mouse = new THREE.Vector2();
       bind(); addEventListener('resize', resize);
@@ -63,9 +63,9 @@
         ds.forEach(d => { if (x + d.w > rowW && x > 0) { x = 0; z += rowH + 4; rowH = 0; } d.x = x; d.z = z; x += d.w + 4; rowH = Math.max(rowH, d.d); });
         const W = Math.max(...ds.map(d => d.x + d.w)), D = z + rowH; const ox = -W / 2, oz = -D / 2;
         ds.forEach((d, di) => {
-          const plat = new THREE.Mesh(new THREE.BoxGeometry(d.w, 0.4, d.d), new THREE.MeshStandardMaterial({color: 0x24242b, roughness: 0.9})); plat.position.set(ox + d.x + d.w / 2, -0.2, oz + d.z + d.d / 2); T.group.add(plat);
-          const edge = new THREE.LineSegments(new THREE.EdgesGeometry(plat.geometry), new THREE.LineBasicMaterial({color: di % 2 ? 0x3ccfff : 0xf5e30f, transparent: true, opacity: 0.55})); edge.position.copy(plat.position); T.group.add(edge);
-          const lb = label(d.k + '  ' + d.ids.length, di % 2 ? '#3ccfff' : '#f5e30f', 1.6); lb.position.set(ox + d.x + 0.3 + lb.scale.x / 2, 1.2, oz + d.z - 0.6); T.group.add(lb);
+          const plat = new THREE.Mesh(new THREE.BoxGeometry(d.w, 0.4, d.d), new THREE.MeshStandardMaterial({color: 0x0c0c0c, roughness: 0.9})); plat.position.set(ox + d.x + d.w / 2, -0.2, oz + d.z + d.d / 2); T.group.add(plat);
+          const edge = new THREE.LineSegments(new THREE.EdgesGeometry(plat.geometry), new THREE.LineBasicMaterial({color: di % 2 ? 0xffffff : 0x3dff6a, transparent: true, opacity: 0.55})); edge.position.copy(plat.position); T.group.add(edge);
+          const lb = label(d.k + '  ' + d.ids.length, di % 2 ? '#ffffff' : '#3dff6a', 1.6); lb.position.set(ox + d.x + 0.3 + lb.scale.x / 2, 1.2, oz + d.z - 0.6); T.group.add(lb);
           d.ids.sort((a, b) => files[b].loc - files[a].loc).forEach((fi, j) => { const c = j % d.cols, r = Math.floor(j / d.cols); pos[fi] = new THREE.Vector3(ox + d.x + GAP * 1.5 + c * (SZ + GAP) + SZ / 2, 0, oz + d.z + GAP * 1.5 + r * (SZ + GAP) + SZ / 2); });
         });
         T.span = Math.max(W, D);
@@ -74,9 +74,9 @@
         let span = 0;
         layers.forEach(L => { const ids = by[L].sort((a, b) => files[a].path.localeCompare(files[b].path)); const cols = Math.ceil(Math.sqrt(ids.length * 2)); const rows = Math.ceil(ids.length / cols);
           const w = cols * (SZ + GAP), d = rows * (SZ + GAP), y = (maxL - L) * 9; span = Math.max(span, w, d);
-          const plane = new THREE.Mesh(new THREE.BoxGeometry(w + 4, 0.25, d + 4), new THREE.MeshStandardMaterial({color: 0x202027, roughness: 0.9, transparent: true, opacity: 0.85})); plane.position.set(0, y - 0.15, 0); T.group.add(plane);
-          const edge = new THREE.LineSegments(new THREE.EdgesGeometry(plane.geometry), new THREE.LineBasicMaterial({color: L === 0 ? 0xf5e30f : 0x3ccfff, transparent: true, opacity: 0.5})); edge.position.copy(plane.position); T.group.add(edge);
-          const lb = label(L === 0 ? 'LAYER 0 · entry points' : 'LAYER ' + L, L === 0 ? '#f5e30f' : '#3ccfff', 1.5); lb.position.set(-w / 2 - 2 + lb.scale.x / 2, y + 1.4, -d / 2 - 2.6); T.group.add(lb);
+          const plane = new THREE.Mesh(new THREE.BoxGeometry(w + 4, 0.25, d + 4), new THREE.MeshStandardMaterial({color: 0x0a0a0a, roughness: 0.9, transparent: true, opacity: 0.85})); plane.position.set(0, y - 0.15, 0); T.group.add(plane);
+          const edge = new THREE.LineSegments(new THREE.EdgesGeometry(plane.geometry), new THREE.LineBasicMaterial({color: L === 0 ? 0x3dff6a : 0xffffff, transparent: true, opacity: 0.5})); edge.position.copy(plane.position); T.group.add(edge);
+          const lb = label(L === 0 ? 'LAYER 0 · entry points' : 'LAYER ' + L, L === 0 ? '#3dff6a' : '#ffffff', 1.5); lb.position.set(-w / 2 - 2 + lb.scale.x / 2, y + 1.4, -d / 2 - 2.6); T.group.add(lb);
           ids.forEach((fi, j) => { const c = j % cols, r = Math.floor(j / cols); pos[fi] = new THREE.Vector3(-w / 2 + c * (SZ + GAP) + SZ / 2, y, -d / 2 + r * (SZ + GAP) + SZ / 2); });
         });
         T.span = Math.max(span, (maxL + 1) * 9);
@@ -88,9 +88,10 @@
       const M = T.towers = new THREE.InstancedMesh(geo, mat, files.length); const m4 = new THREE.Matrix4(), col = new THREE.Color();
       T.baseColor = files.map(f => f.error ? 0xff5a67 : (LANGC[f.lang] || 0x8a8a96));
       files.forEach((f, i) => { const h = T.mode === 'layers' ? Math.min(6, H(f) * 0.45) : H(f); m4.makeScale(1, h, 1); m4.setPosition(pos[i]); M.setMatrixAt(i, m4); M.setColorAt(i, col.setHex(T.baseColor[i]).multiplyScalar(0.85)); f._h = h; });
-      M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; T.group.add(M);
+      M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; T.group.add(M);
+      if (!files.length) T.wrap.querySelector('.hud').textContent = 'NO CODE FILES FOUND IN THIS FOLDER';
       // import arcs
-      const verts = [], cols = []; let n = 0; const ca = new THREE.Color(0x3ccfff), cb = new THREE.Color(0xf5e30f);
+      const verts = [], cols = []; let n = 0; const ca = new THREE.Color(0xffffff), cb = new THREE.Color(0x3dff6a);
       for (const [a, b] of g.imports) { const i = idx[a], j = idx[b]; if (i === undefined || j === undefined) continue; n++;
         const p = pos[i].clone().setY(pos[i].y + files[i]._h), q = pos[j].clone().setY(pos[j].y + files[j]._h); const mid = p.clone().add(q).multiplyScalar(0.5); mid.y += 3 + p.distanceTo(q) * 0.35;
         const curve = new THREE.QuadraticBezierCurve3(p, mid, q); const pts = curve.getPoints(14);
@@ -99,7 +100,7 @@
       const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); ag.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
       T.arcLines = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: n > 1500 ? 0.12 : 0.32, depthWrite: false})); T.arcLines.visible = T.arcs; T.group.add(T.arcLines);
       T.hiLines = null;
-      const grid = new THREE.GridHelper(Math.ceil(T.span * 2.2 / 10) * 10, Math.ceil(T.span * 2.2 / 10), 0x2e2e36, 0x222228); grid.position.y = T.mode === 'city' ? -0.45 : -2; T.group.add(grid);
+      const grid = new THREE.GridHelper(Math.ceil(T.span * 2.2 / 10) * 10, Math.ceil(T.span * 2.2 / 10), 0x1e1e1e, 0x101010); grid.position.y = T.mode === 'city' ? -0.45 : -2; T.group.add(grid);
       const s = g.stats; T.wrap.parentElement.querySelector('.stats').innerHTML = `<b>${files.length}</b> files · <b>${s.loc.toLocaleString()}</b> lines · <b>${n}</b> import arcs`;
       const langs = Object.entries(s.langs).sort((a, b) => b[1] - a[1]).slice(0, 9);
       T.wrap.querySelector('.legend').innerHTML = `<div class="label" style="margin-bottom:4px">Language (lines)</div>` + langs.map(([l, c]) => `<div><i style="background:${hex(LANGC[l] || 0x8a8a96)}"></i>${esc(l)} <span class="dim">${c.toLocaleString()}</span></div>`).join('')
@@ -116,13 +117,13 @@
     function paintSel() {
       const col = new THREE.Color(), M = T.towers, sel = T.sel, nb = new Set(), ins = new Set();
       if (sel >= 0) T.g.imports.forEach(([a, b]) => { if (T.idx[a] === sel && T.idx[b] !== undefined) nb.add(T.idx[b]); if (T.idx[b] === sel && T.idx[a] !== undefined) ins.add(T.idx[a]); });
-      T.files.forEach((f, i) => { let c = col.setHex(T.baseColor[i]).multiplyScalar(0.85); if (sel >= 0) { if (i === sel) c = col.setHex(0xffffff); else if (nb.has(i)) c = col.setHex(0xf5e30f); else if (ins.has(i)) c = col.setHex(0x3ccfff); else c = col.setHex(T.baseColor[i]).multiplyScalar(0.22); } if (i === T.hov && i !== sel) c = col.setHex(T.baseColor[i]).multiplyScalar(1.25); M.setColorAt(i, c); });
-      M.instanceColor.needsUpdate = true;
+      T.files.forEach((f, i) => { let c = col.setHex(T.baseColor[i]).multiplyScalar(0.85); if (sel >= 0) { if (i === sel) c = col.setHex(0xffffff); else if (nb.has(i)) c = col.setHex(0x3dff6a); else if (ins.has(i)) c = col.setHex(0xffffff); else c = col.setHex(T.baseColor[i]).multiplyScalar(0.22); } if (i === T.hov && i !== sel) c = col.setHex(T.baseColor[i]).multiplyScalar(1.25); M.setColorAt(i, c); });
+      if (M.instanceColor) M.instanceColor.needsUpdate = true;
       if (T.hiLines) { T.group.remove(T.hiLines); T.hiLines.geometry.dispose(); T.hiLines = null; }
       T.arcLines.material.opacity = sel >= 0 ? 0.05 : (T.edgeCount > 1500 ? 0.12 : 0.32);
       if (sel >= 0) { const v = []; [...nb].map(j => [sel, j]).concat([...ins].map(j => [j, sel])).forEach(([i, j]) => { const p = T.pos[i].clone().setY(T.pos[i].y + T.files[i]._h), q = T.pos[j].clone().setY(T.pos[j].y + T.files[j]._h); const mid = p.clone().add(q).multiplyScalar(0.5); mid.y += 3 + p.distanceTo(q) * 0.35;
           const pts = new THREE.QuadraticBezierCurve3(p, mid, q).getPoints(20); for (let k = 0; k < pts.length - 1; k++) v.push(pts[k].x, pts[k].y, pts[k].z, pts[k + 1].x, pts[k + 1].y, pts[k + 1].z); });
-        const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); T.hiLines = new THREE.LineSegments(gg, new THREE.LineBasicMaterial({color: 0xf5e30f, transparent: true, opacity: 0.95})); T.group.add(T.hiLines); }
+        const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); T.hiLines = new THREE.LineSegments(gg, new THREE.LineBasicMaterial({color: 0x3dff6a, transparent: true, opacity: 0.95})); T.group.add(T.hiLines); }
     }
     function selectIdx(i) { T.sel = i; paintSel(); inspect(); }
     function flyTo(i) { const p = T.pos[i]; const from = T.orbit.target.clone(), to = new THREE.Vector3(p.x, p.y + T.files[i]._h / 2, p.z), r0 = T.orbit.r, r1 = Math.min(r0, 40); let t = 0;

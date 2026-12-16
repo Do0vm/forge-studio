@@ -1,0 +1,77 @@
+/* THERMAL HUD theme: monochrome sensor display. Black field, white hairline frames, mono readouts, numbered geometry,
+   one green targeting accent (active / selected / AI lock). Red stays for danger only. Loaded after studio.css. */
+:root{
+  --bg0:#000;--bg1:#050505;--bg2:#0a0a0a;--bg3:#141414;--bg4:#1f1f1f;--line:#262626;--line2:#4a4a4a;
+  --ink:#ececec;--ink2:#c8c8c8;--muted:#8c8c8c;--dim:#5e5e5e;
+  --y:#f2f2f2;--yd:rgba(255,255,255,.06);--yl:rgba(255,255,255,.55);--c:#d6d6d6;--cd:rgba(255,255,255,.05);--cl:rgba(255,255,255,.35);
+  --gr:#3dff6a;--grd:rgba(61,255,106,.12);
+  --g:#3dff6a;--o:#e0e0e0;--v:#bdbdbd;
+  --ui:"Cascadia Mono","Cascadia Code",Consolas,"Courier New",monospace;
+  --rad:0px;--sh1:none;--sh2:0 0 0 1px #3a3a3a,0 12px 40px rgba(0,0,0,.8);
+}
+html,body{font:12.5px/1.5 var(--ui);letter-spacing:.01em}
+::selection{background:rgba(61,255,106,.3)}
+:focus-visible{outline:1px solid var(--gr)}
+::-webkit-scrollbar-thumb{background:#2c2c2c;border-radius:0}
+
+/* hairline frames everywhere, no rounding */
+*{border-radius:0!important}
+.card,.inspector,.legend,.dlg,.composer .box,#menu,.ddlist,.pal-box,.findbar,.editcard,.cb,.wcard{border:1px solid var(--line2)!important;background:rgba(0,0,0,.88)!important;box-shadow:none!important}
+.card,.wcard,.inspector,.dlg{position:relative}
+.card::before,.wcard::before,.inspector::before,.dlg::before{content:"";position:absolute;left:-1px;top:-1px;width:9px;height:9px;border-left:1px solid #fff;border-top:1px solid #fff;pointer-events:none}
+.card::after,.wcard::after,.inspector::after,.dlg::after{content:"";position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-right:1px solid #fff;border-bottom:1px solid #fff;pointer-events:none}
+
+/* type: uppercase sensor labels */
+.label,.sect>h4,#sidehead,.vhead .barline,.chead .ttl,#panel .ptabs button,.welcome .kick,.msg .who{letter-spacing:.16em!important;text-transform:uppercase;color:var(--ink)!important}
+.welcome h1{font:600 26px var(--ui)!important;letter-spacing:.02em;text-transform:uppercase}.welcome h1 b{color:#fff;text-shadow:0 0 18px rgba(255,255,255,.35)}
+
+/* buttons: white plate primary, hairline secondary, green when armed */
+.btn{background:transparent!important;border:1px solid var(--line2)!important;color:var(--ink)!important;text-transform:uppercase;letter-spacing:.08em;font-size:11px!important}
+.btn:hover{border-color:#fff!important}
+.btn.pri{background:#f2f2f2!important;color:#000!important;border-color:#fff!important;font-weight:700}
+.btn.pri:hover{background:#fff!important;box-shadow:0 0 14px rgba(255,255,255,.35)}
+.btn.link{border-color:#5a5a5a!important;color:#e0e0e0!important}
+.btn.danger{border-color:#ff5a67!important;color:#ff5a67!important}
+.chip{background:transparent!important;color:#e6e6e6!important;border:1px solid #5a5a5a!important}
+.chip.c{border-color:var(--gr)!important;color:var(--gr)!important}
+.pill{border-radius:0!important;text-transform:uppercase;letter-spacing:.08em}
+.pill.ok{color:var(--gr)!important;border-color:var(--gr)!important}
+
+/* chrome */
+#titlebar,#activity,#side,#statusbar,#panel,#chat,#tabs{background:#000!important}
+#titlebar,#tabs{border-bottom:1px solid #2a2a2a!important}
+#statusbar{border-top:1px solid #2a2a2a!important;color:#cfcfcf!important;font-size:11px;letter-spacing:.06em}
+#statusbar .si.accent{background:#f2f2f2!important;color:#000!important}
+#activity button.on{color:#fff!important}#activity button.on::before{background:var(--gr)!important}
+.tab.on{background:#0a0a0a!important;color:#fff!important}.tab.on::before{background:var(--gr)!important;height:1px!important}
+.tr.sel{background:var(--grd)!important;box-shadow:inset 2px 0 0 var(--gr)!important}
+#cmdbox{border:1px solid #3a3a3a!important;background:#050505!important;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+#explainbtn{background:#f2f2f2!important;color:#000!important}
+.ed{background:#030303!important}.ed .gut div.mark{color:var(--gr)!important;box-shadow:inset -2px 0 0 var(--gr)!important}
+.canvaswrap{background:#000!important}
+.seg button.on{background:#f2f2f2!important;color:#000!important}
+.hud{font-family:var(--ui)!important;letter-spacing:.06em;color:#bdbdbd!important}
+.y{color:#fff!important}.c{color:var(--gr)!important}
+
+/* in-app folder browser */
+.fbrowse{border:1px solid var(--line2);margin:6px 0 10px}
+.fbpath{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.fbcur{font-size:11.5px;color:#fff;flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fblist{height:260px;overflow:auto}
+
+/* AI live view */
+.ailive{position:absolute;inset:0;background:#000}
+.ailive canvas{display:block;width:100%;height:100%}
+.ai-hud{position:absolute;pointer-events:none;font:11px/1.6 var(--ui);color:#e8e8e8;letter-spacing:.08em;text-transform:uppercase}
+.ai-hud.tl{left:14px;top:10px}.ai-hud.tr{right:14px;top:10px;text-align:right}.ai-hud.bl{left:14px;bottom:10px}.ai-hud.br{right:14px;bottom:10px;text-align:right}
+.ai-hud b{color:#fff;font-weight:600}.ai-hud .gr{color:var(--gr)}
+.ai-bar{position:absolute;left:0;right:0;top:0;height:22px;border-bottom:1px solid #222;display:flex;justify-content:space-between;align-items:center;padding:0 14px;font:10.5px var(--ui);color:#cfcfcf;letter-spacing:.12em;pointer-events:none}
+.ai-feed{position:absolute;right:14px;bottom:44px;width:min(420px,40%);max-height:38%;overflow:hidden;font:11px/1.5 var(--ui);color:#9a9a9a;white-space:pre-wrap;word-break:break-word;mask-image:linear-gradient(transparent,#000 40%);pointer-events:none}
+.ai-feed .now{color:#fff}
+.ai-mini{position:absolute;left:14px;right:14px;bottom:36px;height:2px;background:#1a1a1a;pointer-events:none}.ai-mini i{display:block;height:100%;background:var(--gr);width:0;transition:width .3s}
+.dlg,#menu,.ddlist,.pal-box,.findbar{background:#000!important}
+#dialog{background:rgba(0,0,0,.75)!important}
+.ai-hud.tl,.ai-hud.tr{top:32px}.ai-hud.bl,.ai-hud.br{bottom:14px}
+.ai-mini{bottom:auto!important;top:22px!important;left:0!important;right:0!important}
+.ai-feed{bottom:96px!important;width:min(360px,32%)!important;opacity:.75}
+.ai-hud{white-space:nowrap}

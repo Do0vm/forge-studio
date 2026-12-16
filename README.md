@@ -21,6 +21,8 @@ Code editors show code one file at a time. Questions about architecture don't fi
 | **Node graph** | Files and imports, functions and calls, or folders. Force layout on canvas, hover to light up neighbours, click for an inspector (imports, imported-by, symbols), double-click to jump to the line. |
 | **3D architecture** | *City*: folders become districts, files become towers (height = lines of code, colour = language), import arcs between them. *Layers*: files stacked by dependency depth, entry points on top. Select a tower to light up what it imports (yellow) and what imports it (cyan). |
 | **AI chat** | One dropdown for every model: local Ollama models, Claude Opus / Sonnet / Haiku, and an offline demo. The current file, the selection, attached files and an architecture summary go in as context. |
+| **AI live view** | Each request opens a 3D view of what the AI is doing: the files sent as context (numbered nodes feeding a wireframe core), the wait for the first token, the token stream (particles out of the core), and a green target lock on every file it proposes to edit. The readouts show phase, time to first token, tokens, rate, and whether data stayed local or went to Anthropic. It visualises the request Studio sees, not the model's internals. |
+| **Folder browser** | Built in: step through drives and folders and open a project. No Windows dialog needed. |
 | **Safe edits** | The AI has no tools. It proposes changes as SEARCH/REPLACE blocks. You review each one as a diff and apply it to the editor, and nothing reaches disk until you save. Every save keeps a backup. |
 | **Models manager** | Start/stop Ollama on demand, download models with progress, unload from memory, delete. Claude status and sign-in help. |
 | **Harness Forge link** | Lists the Forge's agent projects, opens one as a workspace, shows its graph or 3D map, and runs its behaviour tests through the Forge. From the Forge's STUDIO page, one click opens any project here. |
@@ -31,13 +33,14 @@ Code editors show code one file at a time. Questions about architecture don't fi
 <td><img src="docs/img/layers.png"><br><sub><b>Layers view</b>: dependency depth, entry points on top.</sub></td></tr>
 <tr><td><img src="docs/img/review.png"><br><sub><b>Review before apply</b>: an AI edit as a diff. Applying changes the editor only.</sub></td>
 <td><img src="docs/img/models.png"><br><sub><b>Model switcher</b>: local, cloud and offline models, with what each one sends where.</sub></td></tr>
+<tr><td colspan="2"><img src="docs/img/ai-live.png"><br><sub><b>AI live view</b>: context nodes, the core, and a green lock on the file being edited.</sub></td></tr>
 <tr><td><img src="docs/img/harness.png"><br><sub><b>Harness Forge panel</b>: agent projects, tests, and Studio's own guardrails.</sub></td>
 <td><img src="docs/img/forge-link.png"><br><sub><b>In Harness Forge</b>: the STUDIO page opens any agent project here.</sub></td></tr>
 </table>
 
 ## Design
 
-The interaction model follows Microsoft desktop conventions: a title bar with menus and a command box, an activity bar, side panels, tabs with preview mode, breadcrumbs, a bottom panel (Problems / Output), a status bar, keyboard-first commands, and Fluent-style focus and depth. The look is graphite panels, neon-yellow primary actions and cyan section labels. Every control has a plain-English hover tip, and **Explain** mode (F1) shows why each one matters.
+The interaction model follows Microsoft desktop conventions: a title bar with menus and a command box, an activity bar, side panels, tabs with preview mode, breadcrumbs, a bottom panel (Problems / Output), a status bar, keyboard-first commands, and Fluent-style focus and depth. The look is a monochrome thermal-sensor HUD: a black field, white hairline frames with corner brackets, uppercase mono readouts, numbered geometry, and one green targeting accent for active, selected and AI-locked items. Every control has a plain-English hover tip, and **Explain** mode (F1) shows why each one matters.
 
 No Microsoft code is used: no VS Code and no Monaco. The editor, graph, 3D view and UI are plain JavaScript and [three.js](https://threejs.org) (MIT), served by a Python standard-library server.
 
