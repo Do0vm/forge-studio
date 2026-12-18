@@ -103,6 +103,22 @@ def parse_quant(fname):
     return m.group(1).upper() if m else None
 
 
+TAGLESS = re.compile(r"(?i)^Q[345]_K$")  # bare "Q4_K" files: Hugging Face rejects these as Ollama tags
+
+
+def default_digest(rid):
+    """sha256 of the GGUF Hugging Face gives Ollama when no tag is asked for (None if unknown)."""
+    try:
+        req = urllib.request.Request(f"{HF}/v2/{rid}/manifests/latest",
+                                     headers=dict(UA, Accept="application/vnd.docker.distribution.manifest.v2+json"))
+        with urllib.request.urlopen(req, timeout=15) as r:
+            j = json.loads(r.read().decode("utf-8"))
+        d = next((x.get("digest", "") for x in j.get("layers", []) if x.get("mediaType") == "application/vnd.ollama.image.model"), "")
+        return d.split(":", 1)[1] if d.startswith("sha256:") else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def repo(rid):
     if not re.fullmatch(r"(?!.*\.\.)[A-Za-z0-9][\w.\-]*/[A-Za-z0-9_][\w.\-]*", rid or ""):
         raise ValueError("repo id looks wrong (owner/name)")
@@ -127,9 +143,14 @@ def repo(rid):
         elif not q["sha"]:
             q["sha"] = (s.get("lfs") or {}).get("sha256")
     out = sorted(quants.values(), key=lambda q: q["size"])
+    dflt = default_digest(rid) if out and not j.get("gated") else None
     for q in out:
         q["fit"] = fit(q["size"], hw)
-        q["ollama"] = f"hf.co/{rid}:{q['quant']}"
+        q["default"] = bool(dflt and q["sha"] == dflt)
+        if TAGLESS.match(q["quant"]):  # only reachable as the repo's default file (no tag)
+            q["ollama"] = f"hf.co/{rid}" if q["default"] else None
+        else:
+            q["ollama"] = f"hf.co/{rid}:{q['quant']}"
     card = j.get("cardData") or {}
     return dict(id=rid, updated=j.get("lastModified", ""), sha=j.get("sha", ""), gated=bool(j.get("gated")), downloads=j.get("downloads", 0),
                 license=card.get("license", ""), base_model=card.get("base_model", ""), pipeline=j.get("pipeline_tag", ""),
@@ -188,6 +209,8 @@ def check(names, settings=None):
         try:
             r = repo(rid)
             q = next((q for q in r["quants"] if q["quant"].lower() == tag.lower()), None)
+            if not q and tag == "latest":  # installed without a tag: compare with the file Hugging Face serves by default
+                q = next((q for q in r["quants"] if q.get("default")), None)
             local = _local_digest(md, name)
             if q and q["sha"] and local:
                 same = q["sha"] == local

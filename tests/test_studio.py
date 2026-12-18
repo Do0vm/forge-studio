@@ -260,6 +260,7 @@ class Server(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertTrue(j["picks"])
         self.assertTrue(all("/" in p["repo"] and p["quant"] for p in j["picks"]))
+        self.assertTrue(all(p["ollama"].startswith("hf.co/" + p["repo"]) for p in j["picks"]))
 
 
 if __name__ == "__main__":

@@ -71,7 +71,7 @@
             <span class="nm">${esc(r.id)}</span><span class="ex">${r.uncensored ? '<span class="pill warn">uncensored</span>' : ''}${fmtN(r.downloads)} ↓</span></div>`).join('') || '<div class="empty">No GGUF models found.</div>'}</div>
           <div class="lrepo">${repoPane()}</div></div></section>
       <section class="lsec"><div class="label">PICKS FOR THIS PC</div><div class="small dim" style="margin-bottom:6px">${L.picks === null ? '' : 'Your list in data/picks.json (or the default set). Sizes fit an 8 GB GPU + 16 GB RAM.'}</div>
-        ${L.picks.map(p => { const name = `hf.co/${p.repo}:${p.quant}`, have = L.inst.some(m => m.name.toLowerCase() === name.toLowerCase());
+        ${L.picks.map(p => { const name = p.ollama || `hf.co/${p.repo}:${p.quant}`, as = (p.installed_as || name).toLowerCase(), have = L.inst.some(m => m.name.toLowerCase() === as);
           return `<div class="tr lpick"><span class="fi ${have ? 'g' : 'c'}">${have ? '✓' : '+'}</span><span class="nm">${esc(p.repo)} <span class="dim">${esc(p.quant)}</span><div class="small dim">${esc(p.why || '')}</div></span>
             <span class="ex">${have ? '<span class="pill ok">installed</span>' : `<button class="btn link" data-pick="${esc(name)}">Install</button>`}<button class="btn link" data-r="${esc(p.repo)}">Details</button></span></div>`; }).join('')}</section>`;
     drawJobs();
@@ -97,9 +97,9 @@
       <div class="small muted" style="margin:4px 0 8px">${[r.license && 'licence ' + r.license, r.pipeline, r.vision && 'vision (image input)', r.updated && 'updated ' + r.updated.slice(0, 10), fmtN(r.downloads) + ' downloads'].filter(Boolean).map(esc).join(' · ')}</div>
       ${r.uncensored ? '<div class="note warn">Abliterated / uncensored: refusals were removed from this model. It will answer things the original refuses, so check its output and use it responsibly.</div>' : ''}
       ${r.gated ? '<div class="note bad">Gated repo: it needs a Hugging Face login that Ollama doesn\'t have, so it can\'t be installed from here.</div>' : ''}
-      <div class="lquants">${r.quants.map(q => { const f = FIT[q.fit], name = q.ollama, have = inst.has(name.toLowerCase());
+      <div class="lquants">${r.quants.map(q => { const f = FIT[q.fit], name = q.ollama, have = !!name && inst.has((name.includes(':') ? name : name + ':latest').toLowerCase());
         return `<div class="lq"><span class="qn">${esc(q.quant)}</span><span class="qs">${fmtB(q.size)}</span><span class="pill ${f[1]}" data-tipt="${esc(f[2])}">${f[0]}</span>${q.split ? '<span class="pill" data-tipt="Stored as several files on Hugging Face: Ollama may not load split GGUFs">split</span>' : ''}
-          <span class="sp"></span>${have ? '<span class="pill ok">installed</span>' : `<button class="btn ${L.replacing ? 'pri' : 'link'} sm" data-inst="${esc(name)}" ${r.gated || q.fit === 'too_big' ? 'disabled' : ''}>${L.replacing ? 'Replace' : 'Install'}</button>`}</div>`; }).join('') || '<div class="empty">No GGUF files in this repo.</div>'}</div>
+          <span class="sp"></span>${have ? '<span class="pill ok">installed</span>' : !name ? '<span class="pill" data-tipt="Hugging Face only lets Ollama ask for this file by a standard quant name, and this one has none. It can be installed only when it is the repo\'s default file.">not installable</span>' : `<button class="btn ${L.replacing ? 'pri' : 'link'} sm" data-inst="${esc(name)}" ${r.gated || q.fit === 'too_big' ? 'disabled' : ''}>${L.replacing ? 'Replace' : 'Install'}</button>`}</div>`; }).join('') || '<div class="empty">No GGUF files in this repo.</div>'}</div>
       <p class="small dim">Smaller quant = smaller and faster, a little less accurate. Q4_K_M is the usual sweet spot. Sizes are the weights only: long chats need about 1 GB more.</p>`;
   }
   function drawJobs() {

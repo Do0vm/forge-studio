@@ -91,12 +91,7 @@ class Hub(unittest.TestCase):
             {"rfilename": "mmproj-F16.gguf", "size": 800_000_000},
             {"rfilename": "README.md", "size": 10}],
             "cardData": {"license": "apache-2.0"}, "lastModified": "2026-12-01"}
-        saved = hub._get, hub.hardware
-        hub._get, hub.hardware = (lambda url, timeout=20: fake), (lambda: {"vram": 8.0, "ram": 15.9, "gpu": "test"})
-        try:
-            r = hub.repo("someone/Model-abliterated-GGUF")
-        finally:
-            hub._get, hub.hardware = saved
+        r = self.fake_repo(fake, default="abc")
         self.assertEqual([q["quant"] for q in r["quants"]], ["UD-IQ3_XXS", "Q4_K_M", "BF16"])
         bf16 = r["quants"][2]
         self.assertTrue(bf16["split"])
@@ -106,6 +101,28 @@ class Hub(unittest.TestCase):
         self.assertTrue(r["vision"])
         self.assertTrue(r["uncensored"])
         self.assertEqual(r["license"], "apache-2.0")
+        self.assertTrue(r["quants"][1]["default"])
+
+    def fake_repo(self, fake, default=None, rid="someone/Model-abliterated-GGUF"):
+        saved = hub._get, hub.hardware, hub.default_digest
+        hub._get = lambda url, timeout=20: fake
+        hub.hardware = lambda: {"vram": 8.0, "ram": 15.9, "gpu": "test"}
+        hub.default_digest = lambda rid: default
+        try:
+            return hub.repo(rid)
+        finally:
+            hub._get, hub.hardware, hub.default_digest = saved
+
+    def test_bare_k_quant_installs_only_as_the_default_file(self):
+        fake = {"siblings": [{"rfilename": "g-Q4_K.gguf", "size": 7_380_000_000, "lfs": {"sha256": "k4"}},
+                             {"rfilename": "g-bf16.gguf", "size": 23_800_000_000, "lfs": {"sha256": "bf"}}]}
+        q4 = self.fake_repo(fake, default="k4", rid="o/g-GGUF")["quants"][0]
+        self.assertEqual((q4["quant"], q4["ollama"]), ("Q4_K", "hf.co/o/g-GGUF"))
+        q4 = self.fake_repo(fake, default="bf", rid="o/g-GGUF")["quants"][0]
+        self.assertIsNone(q4["ollama"])
+        bf = self.fake_repo(fake, default=None, rid="o/g-GGUF")["quants"][1]
+        self.assertEqual(bf["ollama"], "hf.co/o/g-GGUF:BF16")
+        self.assertTrue(hub.TAGLESS.match("q5_k") and not hub.TAGLESS.match("Q4_K_M") and not hub.TAGLESS.match("Q6_K"))
 
     def test_repo_id_is_checked_before_any_request(self):
         def no_network(url, timeout=20):

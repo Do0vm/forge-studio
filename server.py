@@ -481,15 +481,18 @@ DEFAULT_PICKS = [
 
 
 def picks():
-    """Suggested models: data/picks.json if you keep your own list there, else a small default set."""
+    """Suggested models: data/picks.json if you keep your own list there, else a small default set.
+    Each gets the name Ollama installs it under (a bare Q4_K-style quant can only be pulled as the repo default)."""
+    items = DEFAULT_PICKS
     try:
         with open(os.path.join(DATA, "picks.json"), encoding="utf-8") as fh:
             j = json.load(fh)
         if isinstance(j, list) and j:
-            return j
+            items = [p for p in j if isinstance(p, dict) and p.get("repo") and p.get("quant")]
     except (OSError, ValueError):
         pass
-    return DEFAULT_PICKS
+    return [dict(p, ollama=f"hf.co/{p['repo']}" + ("" if hub.TAGLESS.match(p["quant"]) else ":" + p["quant"]),
+                 installed_as=f"hf.co/{p['repo']}:" + ("latest" if hub.TAGLESS.match(p["quant"]) else p["quant"])) for p in items]
 
 
 def search(root, q, case=False, limit=400):
