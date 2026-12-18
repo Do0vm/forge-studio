@@ -125,12 +125,17 @@
       {label: 'Find', key: 'Ctrl+F', run: () => runCmd('find')}, {label: 'Find in Files', key: 'Ctrl+Shift+F', run: () => runCmd('searchView')}, {label: 'Go to Line…', key: 'Ctrl+G', run: () => palette('line')}],
     View: () => [{label: 'Command Palette…', key: 'Ctrl+Shift+P', run: () => palette('cmd')}, {label: 'Quick Open File…', key: 'Ctrl+P', run: () => palette('file')}, '-',
       {label: 'Explorer', key: 'Ctrl+Shift+E', run: () => showSide('explorer')}, {label: 'Node Graph', key: 'Ctrl+Shift+G', run: () => runCmd('graph')}, {label: '3D Architecture', key: 'Ctrl+Shift+3', run: () => runCmd('city')},
-      {label: 'Models', run: () => showSide('models')}, {label: 'Harness Forge', run: () => showSide('harness')}, '-',
+      {label: 'QA & Debug (3D readiness)', key: 'Ctrl+Shift+Q', run: () => runCmd('qa')}, {label: 'AI Live View', run: () => runCmd('aiLive')},
+      {label: 'Models', run: () => showSide('models')}, {label: 'Model Library (Hugging Face)', run: () => runCmd('library')}, {label: 'Harness Forge', run: () => showSide('harness')}, '-',
+      {label: 'Terminal', key: 'Ctrl+`', run: () => runCmd('terminal')},
       {label: 'Toggle Side Bar', key: 'Ctrl+B', run: () => toggleSide()}, {label: 'Toggle Panel', key: 'Ctrl+J', run: () => togglePanel()}, {label: 'Toggle AI Chat', key: 'Ctrl+Alt+I', run: () => toggleChat()},
       {label: 'Explain Mode', key: 'F1', run: () => setExplain(!document.body.classList.contains('explain'))}],
     Go: () => [{label: 'Go to File…', key: 'Ctrl+P', run: () => palette('file')}, {label: 'Go to Line…', key: 'Ctrl+G', run: () => palette('line')}, {label: 'Next Tab', key: 'Ctrl+Tab', run: () => cycleTab(1)}, {label: 'Previous Tab', key: 'Ctrl+Shift+Tab', run: () => cycleTab(-1)}],
     AI: () => [{label: 'Ask About This File', key: 'Ctrl+L', run: () => runCmd('askFile')}, {label: 'Explain Selection', run: () => runCmd('explainSel')}, {label: 'New Chat', run: () => runCmd('newChat')}, '-',
-      {label: 'Choose Model…', key: 'Ctrl+Alt+M', run: () => openModelList()}, {label: 'Manage Models', run: () => showSide('models')}],
+      {label: 'Choose Model…', key: 'Ctrl+Alt+M', run: () => openModelList()}, {label: 'Manage Models', run: () => showSide('models')}, {label: 'Model Library (Hugging Face)…', run: () => runCmd('library')}, '-',
+      {label: (ST.settings.show_thinking === false ? 'Show' : 'Hide') + ' Model Thinking', run: () => runCmd('thinkToggle')}, {label: 'AI Live View', run: () => runCmd('aiLive')}, {label: 'Agent Terminal Behind 3D Views: ' + (ST.settings.agent_bg === false ? 'off' : 'on'), run: () => runCmd('agentBgToggle')}],
+    Terminal: () => [{label: 'Show Terminal', key: 'Ctrl+`', run: () => runCmd('terminal')}, {label: 'Run Project Tests', run: () => runCmd('qaTests')}, '-',
+      {label: 'Stop Running Command', key: 'Ctrl+C', run: () => runCmd('termStop')}, {label: 'Clear Terminal', run: () => runCmd('termClear')}],
     Help: () => [{label: 'Welcome', run: () => runCmd('welcome')}, {label: 'Keyboard Shortcuts', run: () => runCmd('shortcuts')}, {label: 'Explain Mode', key: 'F1', run: () => setExplain(!document.body.classList.contains('explain'))}, '-', {label: 'About Forge Studio', run: () => runCmd('about')}],
   };
   $('#menubar').innerHTML = Object.keys(MENUS).map(k => `<button data-m="${k}">${k}</button>`).join('');
@@ -146,16 +151,20 @@
     chat: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
     models: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>',
     harness: '<svg viewBox="0 0 24 24"><path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9z"/><circle cx="12" cy="12" r="3"/></svg>',
+    qa: '<svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+    library: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6"/><rect x="4" y="14" width="16" height="6"/><path d="M7.5 7h.01M7.5 17h.01M11 7h6M11 17h6"/></svg>',
+    terminal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="m7 10 3 2-3 2M12.5 15h4.5"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'};
   function side(id, def) { SIDES[id] = def; }
   function drawActivity() {
-    const top = ['explorer', 'search', 'graph', 'city', 'chat', 'models', 'harness'];
+    const top = ['explorer', 'search', 'graph', 'city', 'qa', 'chat', 'models', 'library', 'terminal', 'harness'];
     $('#activity').innerHTML = top.map(k => `<button data-a="${k}" data-tip="${k}" class="${(ST.side === k && !$('#side').classList.contains('hide')) || (k === 'chat' && !$('#chat').classList.contains('hide')) ? 'on' : ''}" aria-label="${k}">${ICONS[k]}${k === 'harness' && ST.forge && ST.forge.online ? '<span class="badge">' + (ST.forge.projects || []).length + '</span>' : ''}</button>`).join('')
       + `<div class="spacer"></div><button data-a="settings" data-tip="settings" class="${ST.side === 'settings' ? 'on' : ''}">${ICONS.settings}</button>`;
   }
   $('#activity').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
     if (a === 'graph') return runCmd('graph'); if (a === 'city') return runCmd('city'); if (a === 'chat') return toggleChat();
+    if (a === 'qa' || a === 'library') return runCmd(a); if (a === 'terminal') return ST.panel === 'terminal' && !$('#panel').classList.contains('hide') ? togglePanel(false) : runCmd('terminal');
     if (ST.side === a && !$('#side').classList.contains('hide')) toggleSide(); else showSide(a);
   });
   function showSide(id) { ST.side = id; $('#side').classList.remove('hide'); $('#sash-side').classList.remove('hide'); const d = SIDES[id]; $('#sidehead').innerHTML = `<span>${esc(d.title)}</span><span class="acts">${d.actions ? d.actions() : ''}</span>`; d.render($('#sidebody')); drawActivity(); }
@@ -167,13 +176,15 @@
 
   // ------------------------------------------------------------ bottom panel
   function renderPanel() {
-    const tabs = [['problems', 'PROBLEMS' + (ST.problems.length ? ` (${ST.problems.length})` : '')], ['output', 'OUTPUT']];
-    $('#panelhead').innerHTML = tabs.map(([k, l]) => `<button class="pt ${ST.panel === k ? 'on' : ''}" data-p="${k}" data-tip="${k}">${l}</button>`).join('') + `<span class="acts"><button class="iconbtn" data-pa="clear" data-tipt="Clear">⌫</button><button class="iconbtn" data-pa="close" data-tipt="Hide panel (Ctrl+J)">✕</button></span>`;
-    const b = $('#panelbody');
+    const tabs = [['problems', 'PROBLEMS' + (ST.problems.length ? ` (${ST.problems.length})` : '')], ['output', 'OUTPUT'], ['terminal', 'TERMINAL']];
+    const term = ST.panel === 'terminal' && Studio.term;
+    $('#panelhead').innerHTML = tabs.map(([k, l]) => `<button class="pt ${ST.panel === k ? 'on' : ''}" data-p="${k}" data-tip="${k}">${l}</button>`).join('') + `<span class="acts">${term ? Studio.term.actions() : ''}<button class="iconbtn" data-pa="clear" data-tipt="Clear">⌫</button><button class="iconbtn" data-pa="close" data-tipt="Hide panel (Ctrl+J)">✕</button></span>`;
+    const b = $('#panelbody'); b.classList.toggle('termhost', !!term);
+    if (term) return Studio.term.render(b);
     if (ST.panel === 'output') { b.innerHTML = ST.logs.map(l => `<div class="logl ${l.kind}"><span class="ts">${l.ts}</span>  ${esc(l.msg)}</div>`).join('') || '<div class="dim">Nothing yet.</div>'; b.scrollTop = b.scrollHeight; }
     else b.innerHTML = ST.problems.map((p, i) => `<div class="logl err" style="cursor:pointer" data-pr="${i}">✕ ${esc(p.msg)} <span class="dim">${esc(p.rel)}:${p.line}</span></div>`).join('') || '<div class="dim">No problems found in the mapped workspaces.</div>';
   }
-  $('#panelhead').addEventListener('click', e => { const t = e.target.closest('[data-p]'); if (t) { ST.panel = t.dataset.p; renderPanel(); } const a = e.target.closest('[data-pa]'); if (a) { if (a.dataset.pa === 'close') togglePanel(false); else { if (ST.panel === 'output') ST.logs = []; renderPanel(); } } });
+  $('#panelhead').addEventListener('click', e => { const t = e.target.closest('[data-p]'); if (t) { ST.panel = t.dataset.p; renderPanel(); } const a = e.target.closest('[data-pa]'); if (a) { if (a.dataset.pa === 'close') togglePanel(false); else { if (ST.panel === 'output') ST.logs = []; if (ST.panel === 'terminal' && Studio.term) Studio.term.clear(); renderPanel(); } } });
   $('#panelbody').addEventListener('click', e => { const p = e.target.closest('[data-pr]'); if (p) { const x = ST.problems[+p.dataset.pr]; Studio.openFile(x.path, x.line); } });
 
   // ------------------------------------------------------------ tabs + views
@@ -290,6 +301,7 @@
     const map = {'Ctrl+P': () => palette('file'), 'Ctrl+Shift+P': () => palette('cmd'), 'F1': () => setExplain(!document.body.classList.contains('explain')), 'Ctrl+B': toggleSide, 'Ctrl+J': () => togglePanel(),
       'Ctrl+Alt+I': () => toggleChat(), 'Ctrl+L': () => runCmd('askFile'), 'Ctrl+S': () => runCmd('save'), 'Ctrl+W': () => runCmd('closeTab'), 'Ctrl+G': () => palette('line'), 'Ctrl+Shift+F': () => runCmd('searchView'),
       'Ctrl+Shift+E': () => showSide('explorer'), 'Ctrl+Shift+G': () => runCmd('graph'), 'Ctrl+Shift+#': () => runCmd('city'), 'Ctrl+Shift+3': () => runCmd('city'), 'Ctrl+,': () => runCmd('settings'), 'Ctrl+N': () => runCmd('newFile'),
+      'Ctrl+`': () => runCmd('terminal'), 'Ctrl+Shift+Q': () => runCmd('qa'),
       'Ctrl+Tab': () => cycleTab(1), 'Ctrl+Shift+Tab': () => cycleTab(-1), 'Ctrl+Alt+M': openModelList, 'Ctrl+F': () => runCmd('find')};
     if (map[k]) { e.preventDefault(); map[k](); }
     if (e.key === 'Escape') { $('#menu').hidden = true; const dl = $('.ddlist'); if (dl) dl.remove(); }

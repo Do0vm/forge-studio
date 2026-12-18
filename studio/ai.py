@@ -46,6 +46,24 @@ def ollama_exe(settings=None):
     return next((c for c in cands if c and os.path.isfile(c)), None)
 
 
+def models_dir(settings=None):
+    """Where Ollama keeps models: Studio setting, else the user's OLLAMA_MODELS (read fresh from the registry, so a change
+    made after Studio started still counts), else Ollama's default."""
+    d = (settings or {}).get("models_dir")
+    if d:
+        return d
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+                v = winreg.QueryValueEx(k, "OLLAMA_MODELS")[0]
+                if v:
+                    return os.path.expandvars(v)
+        except OSError:
+            pass
+    return os.environ.get("OLLAMA_MODELS") or os.path.join(os.path.expanduser("~"), ".ollama", "models")
+
+
 def _pylib(settings):
     for p in [(settings or {}).get("pylib"), os.path.join((settings or {}).get("forge_dir") or "", "pylib")]:
         if p and os.path.isdir(p) and p not in sys.path:
@@ -83,19 +101,30 @@ def _claude_profile():
 
 
 # ------------------------------------------------------------------ status + models
+_LAST_LOCAL = []
+
+
 def status(settings=None):
     out = dict(ollama=False, ollama_version=None, ollama_exe=bool(ollama_exe(settings)), local=[], running=[],
                claude_sdk=False, claude_auth=False, started_by_studio=SERVER.running())
     try:
-        out["ollama_version"] = _get("/api/version", 1.5).get("version")
-        tags = _get("/api/tags", 3).get("models", [])
-        out["ollama"] = True
+        out["ollama_version"] = _get("/api/version", 3).get("version")
+        out["ollama"] = True  # it answered; the model list can still be slow while a download writes to the same disk
+    except (OSError, ValueError):  # not running (connection refused, timeout) or not Ollama
+        pass
+    try:
+        tags = _get("/api/tags", 8).get("models", []) if out["ollama"] else []
         out["local"] = [dict(name=m["name"], size=m.get("size", 0), family=(m.get("details") or {}).get("family", ""),
                              params=(m.get("details") or {}).get("parameter_size", ""), quant=(m.get("details") or {}).get("quantization_level", ""),
                              modified=m.get("modified_at", ""), embed="embed" in m["name"] or "bge" in m["name"] or "minilm" in m["name"])
                         for m in tags]
-        out["running"] = [dict(name=m["name"], vram=m.get("size_vram", 0), until=m.get("expires_at", "")) for m in _get("/api/ps", 2).get("models", [])]
-    except Exception:
+        if out["ollama"]:
+            _LAST_LOCAL[:] = out["local"]
+    except (OSError, ValueError, KeyError):
+        out["local"], out["stale"] = list(_LAST_LOCAL), bool(_LAST_LOCAL)
+    try:
+        out["running"] = [dict(name=m["name"], vram=m.get("size_vram", 0), until=m.get("expires_at", "")) for m in _get("/api/ps", 2).get("models", [])] if out["ollama"] else []
+    except (OSError, ValueError, KeyError):  # the list of loaded models is optional
         pass
     out["claude_sdk"] = _anthropic(settings) is not None
     out["claude_auth"] = bool(_claude_key(settings)) or _claude_profile()
@@ -122,18 +151,69 @@ def chat(model, messages, system, settings=None, stop=None):
     if provider == "mock" or not name:
         yield from _mock(messages, system)
     elif provider == "ollama":
-        yield from _ollama_chat(name, messages, system, stop)
+        yield from _ollama_chat(name, messages, system, stop, settings)
     elif provider == "anthropic":
         yield from _claude_chat(name, messages, system, settings, stop)
     else:
         raise ValueError("unknown model " + model)
 
 
-def _ollama_chat(name, messages, system, stop):
+_CAPS = {}
+
+
+def capabilities(name):
+    """What a local model can do (thinking, vision, tools), from Ollama's /api/show. Cached per model."""
+    if name not in _CAPS:
+        try:
+            with _post("/api/show", {"model": name}, timeout=8) as r:
+                _CAPS[name] = json.loads(r.read().decode("utf-8")).get("capabilities") or []
+        except Exception:
+            return []
+    return _CAPS[name]
+
+
+class _ThinkTags:
+    """Some GGUF templates leave <think>...</think> in the answer text: route that part to the thinking stream."""
+    def __init__(self):
+        self.inside, self.buf = False, ""
+
+    def feed(self, text):
+        self.buf += text
+        while self.buf:
+            tag = "</think>" if self.inside else "<think>"
+            i = self.buf.find(tag)
+            if i < 0:
+                keep = next((k for k in range(min(len(tag) - 1, len(self.buf)), 0, -1) if tag.startswith(self.buf[-k:])), 0)
+                out, self.buf = self.buf[:len(self.buf) - keep], self.buf[len(self.buf) - keep:]
+                if out:
+                    yield ({"think": out} if self.inside else out)
+                return
+            if i:
+                yield ({"think": self.buf[:i]} if self.inside else self.buf[:i])
+            self.buf = self.buf[i + len(tag):]
+            self.inside = not self.inside
+
+    def flush(self):
+        if self.buf:
+            yield {"think": self.buf} if self.inside else self.buf
+        self.buf = ""
+
+
+def loaded(name):
+    """Is this local model already in memory? (If not, the first answer waits for it to load from disk.)"""
+    try:
+        return any(m.get("name") == name or m.get("model") == name for m in _get("/api/ps", 2).get("models", []))
+    except Exception:
+        return True
+
+
+def _ollama_chat(name, messages, system, stop, settings=None):
+    show = (settings or {}).get("show_thinking", True)
     body = dict(model=name, stream=True, messages=[{"role": "system", "content": system}] + messages,
-                options=dict(num_ctx=16384, temperature=0.2), keep_alive="5m")
-    if name.startswith(("qwen3", "deepseek-r1", "gpt-oss")):
-        body["think"] = False
+                options=dict(num_ctx=16384, temperature=0.2), keep_alive="10m")
+    if "thinking" in capabilities(name) or name.startswith(("qwen3", "deepseek-r1", "gpt-oss")):
+        body["think"] = ("medium" if show else "low") if "gpt-oss" in name else bool(show)
+    tags = _ThinkTags()
     try:
         r = _post("/api/chat", body, timeout=300)
     except urllib.error.HTTPError as e:
@@ -149,10 +229,14 @@ def _ollama_chat(name, messages, system, stop):
             j = json.loads(line)
             if j.get("error"):
                 raise RuntimeError("Ollama: " + j["error"])
+            th = (j.get("message") or {}).get("thinking", "")
+            if th:
+                yield {"think": th}
             t = (j.get("message") or {}).get("content", "")
             if t:
-                yield t
+                yield from tags.feed(t)
             if j.get("done"):
+                yield from tags.flush()
                 return
 
 
@@ -164,12 +248,19 @@ def _claude_chat(name, messages, system, settings, stop):
     client = anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
     kw = dict(model=name, max_tokens=16000, system=system, messages=messages,
               extra_headers={"anthropic-beta": "server-side-fallback-2026-07-01"}, extra_body={"fallbacks": "default"})
+    if (settings or {}).get("show_thinking", True):
+        kw["thinking"] = {"type": "adaptive", "display": "summarized"}  # readable summary of the reasoning, streamed
     try:
         with client.messages.stream(**kw) as s:
-            for t in s.text_stream:
+            for ev in s:
                 if stop and stop.is_set():
                     return
-                yield t
+                if ev.type == "content_block_delta":
+                    d = ev.delta
+                    if d.type == "text_delta" and d.text:
+                        yield d.text
+                    elif d.type == "thinking_delta" and d.thinking:
+                        yield {"think": d.thinking}
             final = s.get_final_message()
             if getattr(final, "stop_reason", None) == "refusal":
                 yield "\n\n[The model declined this request.]"
@@ -192,6 +283,12 @@ def _mock(messages, system):
             + "Pick a real model in the dropdown (an Ollama model is free and stays on this PC). "
               "Here is what an edit proposal looks like; Review shows the diff and Apply puts it in the editor (not on disk):\n\n"
               "```edit path=NOTES.md\n<<<<<<< SEARCH\n=======\n# Notes\n\nCreated from the Forge Studio demo.\n>>>>>>> REPLACE\n```\n")
+    think = ("Offline demo thinking: the question arrives with " + (f"{len(files)} attached file(s)" if files else "no files")
+             + ". A real model would read them, plan the change, then write the answer. This line streams to the faint agent"
+               " terminal behind the 3D views, the way a model's thinking does.\n")
+    for i in range(0, len(think), 12):
+        time.sleep(0.012)
+        yield {"think": think[i:i + 12]}
     for i in range(0, len(text), 24):
         time.sleep(0.01)
         yield text[i:i + 24]
@@ -240,6 +337,9 @@ class _Server:
             if not exe:
                 raise RuntimeError("ollama.exe not found. Install Ollama or set its path in Settings.")
             env = dict(os.environ, OLLAMA_HOST="127.0.0.1:11434", OLLAMA_KEEP_ALIVE="5m", OLLAMA_MAX_LOADED_MODELS="1")
+            md = models_dir(settings)
+            if md:
+                env["OLLAMA_MODELS"] = md
             self.proc = subprocess.Popen([exe, "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                          creationflags=0x08000000 if os.name == "nt" else 0)
         for _ in range(40):

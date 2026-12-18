@@ -9,6 +9,8 @@
   side('models', {title: 'Models', actions: () => `<button class="iconbtn" data-mx="refresh" data-tipt="Refresh">⟳</button>`, async render(el) {
     await refreshModels(); const s = ST.mstatus;
     el.innerHTML = `
+      <div class="pad" style="padding-bottom:0"><button class="btn pri" style="width:100%" data-lib="1" data-tip="library">▤ Open model library (Hugging Face)</button>
+        <div class="small dim" style="margin-top:4px">Search, install, update and replace local models; see sizes, disk and what fits this PC.</div></div>
       <div class="sect"><h4 data-tip="ollama_srv"><span class="car">▾</span>OLLAMA · ON THIS PC</h4><div class="sb">
         <div class="card ${s.ollama ? 'hl' : ''}"><div class="row"><span class="pill ${s.ollama ? 'ok' : 'bad'}">${s.ollama ? 'running' : 'off'}</span>${s.ollama_version ? `<span class="small muted">v${esc(s.ollama_version)}</span>` : ''}
           ${s.started_by_studio ? '<span class="pill c">started by Studio</span>' : ''}<span style="flex:1"></span>
@@ -29,6 +31,7 @@
         <div class="small muted" style="margin-top:6px">Cloud models send your question and the attached code to Anthropic. Use a local model for code you can't share.</div></div></div></div>`;
     el.onclick = async e => {
       const h = e.target.closest('.sect>h4'); if (h) { h.parentElement.classList.toggle('closed'); return; }
+      if (e.target.closest('[data-lib]')) return Studio.runCmd('library');
       const u = e.target.closest('[data-use]'); if (u) { setModel(u.dataset.use); toast('Chat now uses ' + u.dataset.use.split('/')[1]); refreshSide(); return; }
       const ul = e.target.closest('[data-unload]'); if (ul) { await api('/api/ollama/unload', {name: ul.dataset.unload}).catch(er => toast(er.message, 'err')); log('unloaded ' + ul.dataset.unload); refreshSide(); return; }
       const d = e.target.closest('[data-del]'); if (d) { if (await confirmBox('Delete model?', `Remove ${d.dataset.del} from this PC? You can download it again later.`, 'Delete', true)) { await api('/api/ollama/delete', {name: d.dataset.del}).catch(er => toast(er.message, 'err')); log('deleted model ' + d.dataset.del, 'warn'); refreshSide(); } return; }
@@ -81,7 +84,8 @@
       <div class="sect"><h4><span class="car">▾</span>STUDIO'S OWN GUARDRAILS</h4><div class="sb"><div class="card"><div class="kv">
         <span>Read files</span><span class="g">only folders you open</span><span>AI context</span><span class="g">files you attach · secrets masked</span><span>Secret files</span><span class="r">never sent (.env, keys)</span>
         <span>AI edits</span><span class="y">proposals: you review a diff</span><span>Write to disk</span><span class="y">only when you save</span><span>Run commands</span><span class="r">AI can't: no tools</span>
-        <span>Network</span><span>model provider only</span><span>Ollama</span><span>starts only on request</span></div>
+        <span>Network</span><span>model provider · Hugging Face when you search or install</span><span>Ollama</span><span>starts only on request</span>
+        <span>Terminal</span><span class="y">yours only: the AI can't use it</span><span>Thinking</span><span>shown as the model streams it</span></div>
         <p class="small muted" style="margin-bottom:0">The same allow / ask / deny idea as a Harness Forge agent, applied to the Studio assistant.</p></div></div></div>`;
     el.onclick = async e => {
       const h = e.target.closest('.sect>h4'); if (h) { h.parentElement.classList.toggle('closed'); return; }
@@ -113,12 +117,16 @@
   side('settings', {title: 'Settings', render(el) {
     const s = ST.settings; const f = (k, label, hint, type) => `<label class="field"><span>${label}</span><input type="${type || 'text'}" data-k="${k}" value="${esc(s[k] ?? '')}">${hint ? `<span class="small dim">${hint}</span>` : ''}</label>`;
     el.innerHTML = `<div class="pad"><div class="label">HARNESS FORGE</div>${f('forge_dir', 'Harness Forge folder', 'Where START.bat lives (for Launch and agent projects).')}${f('forge_url', 'Harness Forge address', 'Always on this PC (127.0.0.1).')}
-      <div class="label" style="margin-top:14px">MODELS</div>${f('ollama_exe', 'ollama.exe path', 'Leave empty to find it automatically.')}${f('pylib', 'Python packages folder', 'For the anthropic package; empty = the Harness Forge pylib.')}
+      <div class="label" style="margin-top:14px">MODELS</div>${f('ollama_exe', 'ollama.exe path', 'Leave empty to find it automatically.')}
+      ${f('models_dir', 'Models folder (when Studio starts Ollama)', 'Empty = your OLLAMA_MODELS setting. Use a drive with room: models are 3-20 GB each.')}${f('pylib', 'Python packages folder', 'For the anthropic package; empty = the Harness Forge pylib.')}
+      <label class="field row" style="gap:8px"><input type="checkbox" data-k="show_thinking" ${s.show_thinking !== false ? 'checked' : ''}><span>Show model thinking (models that can reason think first; slower, often better)</span></label>
+      <label class="field row" style="gap:8px"><input type="checkbox" data-k="agent_bg" ${s.agent_bg !== false ? 'checked' : ''}><span>Faint agent terminal behind the 3D views</span></label>
       ${f('ctx_local', 'Context limit, local models (characters)', 'Small models get lost in long context.', 'number')}${f('ctx_cloud', 'Context limit, Claude (characters)', '', 'number')}
       <div class="label" style="margin-top:14px">EDITOR</div>${f('font_size', 'Font size', '', 'number')}
+      <label class="field"><span>Terminal shell</span><select data-k="term_shell"><option value="powershell" ${s.term_shell !== 'cmd' ? 'selected' : ''}>PowerShell</option><option value="cmd" ${s.term_shell === 'cmd' ? 'selected' : ''}>Command Prompt (cmd)</option></select></label>
       <button class="btn pri" id="ssave" style="margin-top:8px">Save settings</button>
       <p class="small dim" style="margin-top:14px">Settings, recent folders and save backups live in the Studio data folder on this PC.</p></div>`;
-    $('#ssave').onclick = async () => { const b = {}; el.querySelectorAll('[data-k]').forEach(i => b[i.dataset.k] = i.type === 'number' ? +i.value : i.value.trim());
+    $('#ssave').onclick = async () => { const b = {}; el.querySelectorAll('[data-k]').forEach(i => b[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value.trim());
       try { const r = await api('/api/settings', b); ST.settings = r.settings; document.documentElement.style.setProperty('--fs', (b.font_size || 14) + 'px'); toast('Settings saved'); forgeRefresh(); refreshModels(); } catch (e) { toast(e.message, 'err'); } };
   }});
   cmd('settings', 'Open Settings', () => showSide('settings'), 'Ctrl+,', 'File');

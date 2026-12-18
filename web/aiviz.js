@@ -32,18 +32,19 @@
     if (V && ST.tabs.includes(V)) { if (activate) Studio.activate(V.id); return V; }
     V = {id: 'ai:live', title: 'AI · LIVE', icon: '◎', crumbs: () => ['AI', 'Live view'],
       mount(el) {
-        el.innerHTML = `<div class="ailive"><div class="ai-bar"><span id="av-top">FORGE STUDIO · AI LIVE</span><span id="av-date"></span></div>
-          <div class="ai-hud tl" id="av-tl"></div><div class="ai-hud tr" id="av-tr"></div><div class="ai-hud bl" id="av-bl"></div><div class="ai-hud br" id="av-br"></div>
+        el.innerHTML = `<div class="ailive"><div class="agentbg"></div><div class="ai-bar"><span id="av-top">FORGE STUDIO · AI LIVE</span><span id="av-date"></span></div>
+          <div class="ai-hud h-tl" id="av-tl"></div><div class="ai-hud h-tr" id="av-tr"></div><div class="ai-hud h-bl" id="av-bl"></div><div class="ai-hud h-br" id="av-br"></div>
           <div class="ai-feed" id="av-feed"></div><div class="ai-mini"><i id="av-prog"></i></div></div>`;
-        V.wrap = el.firstChild; init(); if (R) rebuild(); else idle();
+        V.wrap = el.firstChild; Studio.agent.mount(V.wrap.querySelector('.agentbg')); init(); if (R) rebuild(); else idle();
       },
       onShow() { V.vis = true; resize(); loop(); }, onHide() { V.vis = false; },
       onClose() { V.vis = false; V.dead = true; removeEventListener('resize', resize); if (V.r) { V.r.dispose(); V.r.forceContextLoss(); } V = null; }};
     openTab(V); if (!activate && R && R.prevTab) Studio.activate(R.prevTab); return V;
   }
   function init() {
-    const r = V.r = new THREE.WebGLRenderer({antialias: true}); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setClearColor(0x000000);
-    V.wrap.prepend(r.domElement);
+    // transparent canvas: the faint agent terminal shows through behind the 3D scene
+    const r = V.r = new THREE.WebGLRenderer({antialias: true, alpha: true}); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setClearColor(0x000000, 0);
+    const bg = V.wrap.querySelector('.agentbg'); V.wrap.insertBefore(r.domElement, bg.nextSibling);
     const S = V.scene = new THREE.Scene(); S.fog = new THREE.FogExp2(0x000000, 0.0105);
     V.cam = new THREE.PerspectiveCamera(42, 1, 0.1, 1000); V.orbit = {th: 0.6, ph: 1.12, r: 74, auto: true};
     // thermal ground: a noisy grey point field
@@ -67,6 +68,10 @@
     V.pN = 1400; V.pPos = new Float32Array(V.pN * 3); V.pVel = new Float32Array(V.pN * 3); V.pLife = new Float32Array(V.pN); V.pNext = 0;
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(V.pPos, 3));
     V.parts = new THREE.Points(pg, new THREE.PointsMaterial({color: WH, size: 0.55, transparent: true, opacity: 0.95})); S.add(V.parts);
+    // thought particles: grey motes spiralling in towards the core while the model thinks
+    V.tN = 700; V.tPos = new Float32Array(V.tN * 3); V.tAng = new Float32Array(V.tN); V.tRad = new Float32Array(V.tN); V.tY = new Float32Array(V.tN); V.tLife = new Float32Array(V.tN); V.tNext = 0;
+    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(V.tPos, 3));
+    V.thoughts = new THREE.Points(tg, new THREE.PointsMaterial({color: 0xa0a0a0, size: 0.45, transparent: true, opacity: 0.9})); S.add(V.thoughts);
     bind(); addEventListener('resize', resize); V.vis = true; V.t0 = performance.now(); loop();
   }
   function clearDyn() { while (V.dyn.children.length) { const o = V.dyn.children.pop(); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) { if (x.material.map) x.material.map.dispose(); x.material.dispose(); } }); } V.nodes = []; V.pulses = []; V.locks = []; }
@@ -123,29 +128,35 @@
   function loop(now) {
     if (!V || !V.vis || V.dead) return; requestAnimationFrame(loop);
     now = now || performance.now(); const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
-    const ph = R ? R.phase : 'idle', fast = ph === 'stream' ? 2.4 : ph === 'wait' ? 1.4 : ph === 'context' ? 1 : 0.25;
+    const ph = R ? R.phase : 'idle', fast = ph === 'stream' ? 2.4 : ph === 'think' ? 1.7 : ph === 'wait' || ph === 'load' ? 1.4 : ph === 'context' ? 1 : 0.25;
     V.ico1.rotation.y += dt * 0.5 * fast; V.ico1.rotation.x += dt * 0.15 * fast; V.ico2.rotation.y -= dt * 0.9 * fast; V.ico2.rotation.z += dt * 0.3 * fast;
     V.ring1.rotation.y += dt * 0.6 * fast; V.ring2.rotation.y -= dt * 0.4 * fast;
-    const beat = ph === 'wait' ? 1 + Math.sin(now / 180) * 0.08 : 1; V.core.scale.setScalar(beat);
+    const beat = ph === 'wait' || ph === 'load' ? 1 + Math.sin(now / (ph === 'load' ? 420 : 180)) * 0.08 : 1; V.core.scale.setScalar(beat);
     V.glow.material.opacity = ph === 'stream' ? 0.35 + Math.random() * 0.15 : ph === 'error' ? 0.5 : 0.18;
     V.glow.material.color.setHex(ph === 'error' ? 0xff5a67 : WH);
     // context pulses: node -> core
     for (const p of V.pulses || []) {
       p.t += dt * 0.9; if (!p.m) { p.m = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({color: WH})); V.dyn.add(p.m); }
-      const t = ((p.t % 1) + 1) % 1; p.m.visible = p.t > 0 && (ph === 'context' || ph === 'wait'); p.m.position.copy(p.n.pos).multiplyScalar(1 - t);
+      const t = ((p.t % 1) + 1) % 1; p.m.visible = p.t > 0 && (ph === 'context' || ph === 'wait' || ph === 'load'); p.m.position.copy(p.n.pos).multiplyScalar(1 - t);
     }
     // stream particles
     if (R && R.pending > 0) { const k = Math.min(R.pending, Math.ceil(R.pending * dt * 6) + 1); emit(k); R.pending -= k; }
     for (let i = 0; i < V.pN; i++) { if (V.pLife[i] <= 0) { V.pPos[i * 3 + 1] = -999; continue; }
       V.pLife[i] -= dt * 0.55; V.pPos[i * 3] += V.pVel[i * 3] * dt; V.pPos[i * 3 + 1] += V.pVel[i * 3 + 1] * dt; V.pPos[i * 3 + 2] += V.pVel[i * 3 + 2] * dt; V.pVel[i * 3 + 1] -= dt * 2.5; }
     V.parts.geometry.attributes.position.needsUpdate = true;
+    if (R && R.tpending > 0) { const k = Math.min(R.tpending, Math.ceil(R.tpending * dt * 5) + 1); R.tpending -= k;
+      for (let q = 0; q < k; q++) { const i = V.tNext = (V.tNext + 1) % V.tN; V.tAng[i] = Math.random() * Math.PI * 2; V.tRad[i] = 20 + Math.random() * 14; V.tY[i] = -3 + Math.random() * 12; V.tLife[i] = 1; } }
+    for (let i = 0; i < V.tN; i++) { if (V.tLife[i] <= 0) { V.tPos[i * 3 + 1] = -999; continue; }
+      V.tAng[i] += dt * (0.8 + 9 / Math.max(2, V.tRad[i])); V.tRad[i] -= dt * 5.5; V.tY[i] *= (1 - dt * 0.7); V.tLife[i] -= dt * 0.3; if (V.tRad[i] < 2.5) V.tLife[i] = 0;
+      V.tPos[i * 3] = Math.cos(V.tAng[i]) * V.tRad[i]; V.tPos[i * 3 + 1] = V.tY[i]; V.tPos[i * 3 + 2] = Math.sin(V.tAng[i]) * V.tRad[i]; }
+    V.thoughts.geometry.attributes.position.needsUpdate = true;
     for (const l of V.locks || []) { l.t = Math.min(1, l.t + dt * 1.6); const s = 1.8 - 0.8 * l.t; l.ret.scale.setScalar(s); l.ret.rotation.y += dt * 1.2; l.beam.material.opacity = 0.35 + 0.6 * Math.abs(Math.sin(now / 300)); }
     if (V.orbit.auto) V.orbit.th += dt * (ph === 'idle' || ph === 'done' ? 0.05 : 0.12);
     const o = V.orbit; V.cam.position.set(o.r * Math.sin(o.ph) * Math.sin(o.th), o.r * Math.cos(o.ph) + 4, o.r * Math.sin(o.ph) * Math.cos(o.th)); V.cam.lookAt(0, 2, 0);
     if (R && now - (R.hudAt || 0) > 120) { R.hudAt = now; hud(); }
     V.r.render(V.scene, V.cam);
   }
-  function resize() { if (!V || V.dead || !V.r) return; const b = V.wrap.getBoundingClientRect(); if (!b.width) return; V.r.setSize(b.width, b.height); V.cam.aspect = b.width / b.height; V.cam.updateProjectionMatrix(); }
+  function resize() { if (!V || V.dead || !V.r) return; const b = V.wrap.getBoundingClientRect(); if (!b.width) return; V.r.setSize(b.width, b.height); V.cam.aspect = b.width / b.height; V.cam.updateProjectionMatrix(); V.wrap.classList.toggle('narrow', b.width < 760); }
   function bind() {
     const el = V.r.domElement; let d = null;
     el.addEventListener('mousedown', e => { d = {x: e.clientX, y: e.clientY, th: V.orbit.th, ph: V.orbit.ph}; V.orbit.auto = false; });
@@ -156,7 +167,7 @@
   }
 
   // ------------------------------------------------------------------ HUD readouts
-  const PH = {idle: 'STANDBY', context: 'SENDING CONTEXT', wait: 'WAITING FOR FIRST TOKEN', stream: 'STREAMING', done: 'COMPLETE', stopped: 'STOPPED', error: 'ERROR'};
+  const PH = {idle: 'STANDBY', context: 'SENDING CONTEXT', wait: 'WAITING FOR FIRST TOKEN', load: 'LOADING MODEL INTO MEMORY', think: 'THINKING', stream: 'STREAMING', done: 'COMPLETE', stopped: 'STOPPED', error: 'ERROR'};
   function hud() {
     if (!V || !V.wrap) return; const $ = id => V.wrap.querySelector(id);
     const d = new Date(); $('#av-date').textContent = `${d.toLocaleDateString('en-GB')}  ${d.toLocaleTimeString('en-GB')}`;
@@ -164,12 +175,14 @@
     const el = ((R.end || performance.now()) - R.t0) / 1000, ttft = R.first ? ((R.first - R.t0) / 1000).toFixed(2) + ' S' : '--';
     const toks = Math.round(R.chars / 4), sdur = R.first ? Math.max(0.2, ((R.end || performance.now()) - R.first) / 1000) : 0;
     $('#av-top').textContent = `FORGE STUDIO · AI LIVE   MODEL ${R.model.toUpperCase()}   ${R.cloud ? 'CLOUD · ANTHROPIC' : R.provider === 'mock' ? 'OFFLINE DEMO' : 'LOCAL · THIS PC'}`;
-    $('#av-tl').innerHTML = `PHASE <b class="${R.phase === 'stream' || R.phase === 'done' ? 'gr' : ''}">${PH[R.phase]}</b><br>ELAPSED <b>${el.toFixed(1)} S</b><br>FIRST TOKEN <b>${ttft}</b>`;
+    $('#av-tl').innerHTML = `PHASE <b class="${R.phase === 'stream' || R.phase === 'done' ? 'gr' : ''}">${PH[R.phase]}</b><br>ELAPSED <b>${el.toFixed(1)} S</b><br>FIRST TOKEN <b>${ttft}</b>${R.tchars ? `<br>THOUGHT ≈ <b>${Math.round(R.tchars / 4)} TOK</b>` : ''}`;
     $('#av-tr').innerHTML = `CONTEXT <b>${R.ctx ? (R.ctx / 1000).toFixed(1) + 'K CHARS' : '--'}</b><br>FILES <b>${R.files.length}</b>${R.sel ? ' + SELECTION' : ''}<br>ARCHITECTURE <b>${R.arch ? 'ON' : 'OFF'}</b>${R.skipped && R.skipped.length ? `<br>HELD BACK <b>${R.skipped.length}</b>` : ''}`;
     $('#av-bl').innerHTML = `TOKENS ≈ <b>${toks}</b><br>RATE ≈ <b>${sdur ? (toks / sdur).toFixed(1) : '--'} TOK/S</b><br><span style="color:#6a6a6a">SIGNALS: CONTEXT · STREAM · EDITS (NOT MODEL INTERNALS)</span>`;
     $('#av-br').innerHTML = `EDIT PROPOSALS <b class="${R.edits.length ? 'gr' : ''}">${R.edits.length}</b><br>${R.edits.slice(-3).map(e => '⌖ ' + esc(base(e))).join('<br>')}${R.err ? `<br><b style="color:#ff5a67">${esc(R.err.slice(0, 60))}</b>` : ''}`;
-    const tail = R.text.slice(-520); $('#av-feed').innerHTML = esc(tail.slice(0, -60)) + `<span class="now">${esc(tail.slice(-60))}</span>`;
-    $('#av-prog').style.width = R.phase === 'done' ? '100%' : R.phase === 'stream' ? Math.min(95, 30 + toks / 12) + '%' : R.phase === 'wait' ? '22%' : '8%';
+    $('#av-feed').hidden = ST.settings.agent_bg !== false;  // the agent terminal behind the scene already shows the stream
+    if (!R.text && R.thinkText) { const tt = R.thinkText.slice(-520); $('#av-feed').innerHTML = `<span class="thk">∴ ${esc(tt)}</span>`; }
+    else { const tail = R.text.slice(-520); $('#av-feed').innerHTML = esc(tail.slice(0, -60)) + `<span class="now">${esc(tail.slice(-60))}</span>`; }
+    $('#av-prog').style.width = R.phase === 'done' ? '100%' : R.phase === 'stream' ? Math.min(95, 30 + toks / 12) + '%' : R.phase === 'think' ? '26%' : R.phase === 'wait' ? '22%' : R.phase === 'load' ? '14%' : '8%';
   }
 
   // ------------------------------------------------------------------ API used by chat.js
@@ -180,7 +193,11 @@
         phase: 'context', t0: performance.now(), chars: 0, text: '', pending: 0, edits: [], prevTab: prev && prev.id};
       ensureTab(true); if (V.r) rebuild();
     },
-    meta(ev) { if (!R) return; R.ctx = ev.context_chars; R.skipped = ev.skipped; R.phase = 'wait'; },
+    meta(ev) { if (!R) return; R.ctx = ev.context_chars; R.skipped = ev.skipped; R.phase = ev.loading ? 'load' : 'wait'; },
+    think(full) {
+      if (!R) return; if (!R.first) R.phase = 'think';
+      const add = full.length - (R.tchars || 0); R.tchars = full.length; R.thinkText = full; R.tpending = (R.tpending || 0) + Math.ceil(add / 3);
+    },
     chunk(full) {
       if (!R) return; if (!R.first) { R.first = performance.now(); R.phase = 'stream'; }
       const add = full.length - R.chars; R.chars = full.length; R.text = full; R.pending += Math.ceil(add / 4);

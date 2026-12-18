@@ -5,13 +5,14 @@
   const C = {msgs: [], attached: [], useFile: true, arch: false, busy: null};
 
   function ui() {
-    $('#chat').innerHTML = `<div class="chead"><span class="ttl" data-tip="chat">AI CHAT</span><span class="chip c" id="cmodel" style="cursor:pointer" data-tip="model"></span>
+    $('#chat').innerHTML = `<div class="chead"><span class="ttl" data-tip="chat">AI CHAT</span><span class="chip c" id="cmodel" style="cursor:pointer" data-tip="model"></span><span class="chip" id="cthink" style="cursor:pointer" data-tip="think"></span>
       <span class="acts"><button class="iconbtn" id="clive" data-tipt="AI live view: a 3D view of each request (context sent, token stream, edit targets)">◎</button><button class="iconbtn" id="cnew" data-tipt="New chat">＋</button><button class="iconbtn" id="cclose" data-tipt="Hide (Ctrl+Alt+I)">✕</button></span></div>
       <div id="msgs"></div><div class="cloudwarn" id="cwarn" hidden data-tip="cloud">☁ Cloud model: your question and the attached context go to Anthropic.</div>
       <div class="ctxbar" id="ctx" data-tip="ctx_files"></div>
       <div class="composer"><div class="box"><textarea id="cin" placeholder="Ask about your code… (Enter to send, Shift+Enter for a new line)"></textarea>
         <div class="bar"><button class="btn sm" id="cattach" data-tipt="Attach a file as context">＋ File</button><span class="small dim" id="ccount"></span><span class="sp"></span>
         <button class="btn sm danger" id="cstop" hidden>■ Stop</button><button class="btn pri sm" id="csend">Send ↵</button></div></div></div>`;
+    $('#cthink').onclick = () => Studio.runCmd('thinkToggle');
     $('#cnew').onclick = newChat; $('#clive').onclick = () => Studio.runCmd('aiLive'); $('#cclose').onclick = () => Studio.toggleChat(false); $('#cmodel').onclick = () => Studio.openModelList();
     $('#csend').onclick = () => send(); $('#cstop').onclick = () => C.busy && C.busy.abort();
     $('#cattach').onclick = attachPicker;
@@ -20,8 +21,9 @@
     $('#ctx').onclick = e => { const x = e.target.closest('[data-cx]'); if (!x) return; const k = x.dataset.cx;
       if (k === 'file') C.useFile = !C.useFile; else if (k === 'arch') C.arch = !C.arch; else C.attached = C.attached.filter(p => p !== k); drawCtx(); };
     $('#msgs').onclick = onMsgClick;
-    modelChanged(); drawCtx(); drawMsgs();
+    modelChanged(); drawCtx(); drawMsgs(); thinkChip();
   }
+  function thinkChip() { const c = $('#cthink'); if (!c) return; const on = ST.settings.show_thinking !== false; c.textContent = on ? '∴ THINK ON' : '∴ THINK OFF'; c.className = 'chip ' + (on ? 'c' : 'm'); }
   function modelChanged() { const m = ST.models.find(x => x.id === ST.model) || {label: 'Offline demo', provider: 'mock'}; const c = $('#cmodel'); if (c) c.textContent = m.label; const w = $('#cwarn'); if (w) w.hidden = m.provider !== 'anthropic'; }
   function curFileTab() { const t = activeTab(); return t && t.ed && t.path ? t : (ST.lastFileTab && ST.tabs.includes(ST.lastFileTab) ? ST.lastFileTab : null); }
   function selection() { const t = curFileTab(); if (!t) return null; const ta = t.ed.ta; if (ta.selectionEnd - ta.selectionStart < 2) return null; return {path: t.path, rel: rel(t.path), text: ta.value.slice(ta.selectionStart, ta.selectionEnd), start: t.ed.lineOf(ta.selectionStart), end: t.ed.lineOf(ta.selectionEnd)}; }
@@ -76,11 +78,16 @@
     if (!C.msgs.length) { el.innerHTML = `<div class="pad"><div class="label">ASK ABOUT YOUR CODE</div><p class="muted small">The current file is attached automatically. Select code to ask about just that part. The AI suggests edits as diffs; nothing changes until you apply, and nothing is saved until you press Ctrl+S.</p>
       ${['Explain this file', 'Find bugs in this file', 'Add docstrings / comments', 'Where should a new feature go? (uses architecture)'].map(q => `<div class="tr" data-q="${esc(q)}"><span class="fi c">›</span><span class="nm">${esc(q)}</span></div>`).join('')}</div>`; return; }
     el.innerHTML = C.msgs.map((m, i) => `<div class="msg ${m.role}"><div class="who">${m.role === 'user' ? 'You' : esc(m.model || 'AI')}${m.meta ? ` <span class="dim">· ${m.meta}</span>` : ''}</div>
-      <div class="bd ${m.streaming ? 'typing' : ''}">${m.role === 'user' ? esc(m.content) : md(m.content, i) || (m.streaming ? '' : '<span class="dim">(empty reply)</span>')}${m.error ? `<div class="note bad">${esc(m.error)}</div>` : ''}</div>
+      ${m.think ? thinkHtml(m, i) : ''}<div class="bd ${m.streaming ? 'typing' : ''}">${m.role === 'user' ? esc(m.content) : md(m.content, i) || (m.streaming ? '' : '<span class="dim">(empty reply)</span>')}${m.error ? `<div class="note bad">${esc(m.error)}</div>` : ''}</div>
       ${m.role === 'assistant' && !m.streaming && parseEdits(m.content).length > 1 ? '<div class="row" style="margin-top:6px"><button class="btn sm" data-all="' + i + '">Apply all edits</button></div>' : ''}</div>`).join('');
     el.scrollTop = el.scrollHeight;
   }
+  function thinkHtml(m, i) {
+    const open = m.thinkOpen ?? (m.streaming && !m.content);
+    return `<div class="think ${open ? 'open' : ''}"><div class="thh" data-think="${i}">${open ? '▾' : '▸'} ∴ THINKING${m.streaming && !m.content ? '…' : ''} <span class="dim">≈${Math.round(m.think.length / 4)} tokens${m.thinkNote ? ' · ' + esc(m.thinkNote) : ''}</span></div>${open ? `<pre>${esc(m.think.length > 8000 ? '…' + m.think.slice(-8000) : m.think)}</pre>` : ''}</div>`;
+  }
   async function onMsgClick(e) {
+    const th = e.target.closest('[data-think]'); if (th) { const m = C.msgs[+th.dataset.think]; m.thinkOpen = !(m.thinkOpen ?? (m.streaming && !m.content)); drawMsgs(); return; }
     const q = e.target.closest('[data-q]'); if (q) { const t = q.dataset.q; if (t.includes('architecture')) C.arch = true; $('#cin').value = t; send(); return; }
     const cp = e.target.closest('[data-copy]'); if (cp) { navigator.clipboard.writeText(cp.closest('.cb').querySelector('pre').innerText); toast('Copied'); return; }
     const all = e.target.closest('[data-all]'); if (all) { const mi = +all.dataset.all; const eds = parseEdits(C.msgs[mi].content); for (let k = 0; k < eds.length; k++) await doApply(mi, mi + ':' + k, eds[k]); return; }
@@ -115,16 +122,26 @@
     const ctl = new AbortController(); C.busy = ctl; $('#cstop').hidden = false; $('#csend').disabled = true; let last = 0;
     if (Studio.aiviz) Studio.aiviz.begin({model: m.label, provider: m.provider, files: files.map(f => f.rel || f.path), sel: sel ? `${sel.start}-${sel.end}` : null, arch: archRoot});
     log(`ask ${m.label}: ${text.slice(0, 80)}${files.length ? ' [+' + files.length + ' file' + (files.length > 1 ? 's' : '') + ']' : ''}`);
+    const AG = Studio.agent, seen = new Set(), t0 = Date.now();
+    AG.log('sys', `REQUEST → ${m.label} [${m.provider === 'anthropic' ? 'cloud · Anthropic' : m.provider === 'ollama' ? 'local · this PC' : 'offline demo'}]${files.length ? ' · files: ' + files.map(f => f.rel || base(f.path)).join(', ') : ''}${sel ? ` · selection ${sel.start}-${sel.end}` : ''}${archRoot ? ' · architecture map' : ''}`);
+    AG.log('sys', 'question: ' + text.replace(/\s+/g, ' ').slice(0, 220));
     try {
       await stream('/api/chat', {model: ST.model, messages: hist, context: {files, selection: sel, arch: archRoot}}, ev => {
         if (Studio.aiviz) { if (ev.t === 'meta') Studio.aiviz.meta(ev); }
-        if (ev.t === 'meta') { a.meta = `${(ev.context_chars / 1000).toFixed(1)}k chars context${ev.skipped.length ? ' · skipped: ' + ev.skipped.join(', ') : ''}`; }
-        else if (ev.t === 'chunk') { a.content += ev.text; if (Studio.aiviz) Studio.aiviz.chunk(a.content); if (Date.now() - last > 60) { last = Date.now(); drawMsgs(); } }
-        else if (ev.t === 'error') a.error = ev.error;
+        if (ev.t === 'meta') { a.meta = `${(ev.context_chars / 1000).toFixed(1)}k chars context${ev.skipped.length ? ' · skipped: ' + ev.skipped.join(', ') : ''}`;
+          AG.log('sys', `context sent: ${(ev.context_chars / 1000).toFixed(1)}k chars${ev.skipped.length ? ' · held back: ' + ev.skipped.join(', ') : ''} · waiting for the model`);
+          if (ev.loading) { AG.log('sys', `loading ${m.label} from disk into memory first (it was unloaded): this can take a minute on a hard drive`); a.meta += ' · loading model'; } }
+        else if (ev.t === 'think') { a.think = (a.think || '') + ev.text; AG.stream('think', ev.text); if (Studio.aiviz) Studio.aiviz.think(a.think); if (Date.now() - last > 120) { last = Date.now(); drawMsgs(); } }
+        else if (ev.t === 'chunk') { a.content += ev.text; AG.stream('tok', ev.text); if (Studio.aiviz) Studio.aiviz.chunk(a.content);
+          if (ev.text.includes('```') || ev.text.includes('REPLACE')) parseEdits(a.content).forEach(x => { if (!seen.has(x.path)) { seen.add(x.path); AG.log('edit', 'edit proposal → ' + x.path + ' (waits for your review)'); } });
+          if (Date.now() - last > 60) { last = Date.now(); drawMsgs(); } }
+        else if (ev.t === 'error') { a.error = ev.error; AG.log('err', ev.error); }
         else if (ev.t === 'done') a.meta = (a.meta ? a.meta + ' · ' : '') + (ev.ms / 1000).toFixed(1) + ' s';
       }, ctl.signal);
     } catch (e) { if (e.name !== 'AbortError') a.error = e.message; else a.meta = (a.meta || '') + ' · stopped'; }
     if (Studio.aiviz) Studio.aiviz.end({error: a.error, stopped: /stopped/.test(a.meta || '')});
+    AG.end(); AG.log(a.error ? 'err' : 'sys', `${a.error ? 'failed' : /stopped/.test(a.meta || '') ? 'stopped' : 'done'} · ${((Date.now() - t0) / 1000).toFixed(1)} s · answer ≈${Math.round(a.content.length / 4)} tokens${a.think ? ' · thinking ≈' + Math.round(a.think.length / 4) + ' tokens' : ''}`);
+    if (a.think) a.thinkOpen = false;
     a.streaming = false; C.busy = null; $('#cstop').hidden = true; $('#csend').disabled = false; drawMsgs();
     if (a.error) log('AI error: ' + a.error, 'err');
   }
@@ -132,6 +149,10 @@
   cmd('askFile', 'Ask AI About This File', () => { Studio.toggleChat(true); C.useFile = true; drawCtx(); $('#cin').focus(); }, 'Ctrl+L', 'AI');
   cmd('explainSel', 'Explain Selection', () => { Studio.toggleChat(true); if (!selection()) return toast('Select some code first', 'err'); send('Explain the selected code: what it does, edge cases, and anything risky.'); }, '', 'AI');
   cmd('newChat', 'New Chat', newChat, '', 'AI');
+  cmd('thinkToggle', 'Toggle Model Thinking (show the reasoning)', async () => {
+    const on = ST.settings.show_thinking === false; ST.settings.show_thinking = on; await Studio.api('/api/settings', {show_thinking: on}).catch(() => {}); thinkChip();
+    toast(on ? 'Thinking on: models that can reason think first, and you see it (slower, often better)' : 'Thinking off: faster answers, no reasoning shown');
+  }, '', 'AI');
   Object.assign(Studio, {chatAttach: p => { attach(p); Studio.toggleChat(true); }, chatAsk: (q, o) => { Studio.toggleChat(true); send(q, o); }, chatModelChanged: modelChanged, parseEdits});
   (window.StudioBoot = window.StudioBoot || []).push(() => ui());
 })();

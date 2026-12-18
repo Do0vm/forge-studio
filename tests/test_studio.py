@@ -208,6 +208,59 @@ class Server(unittest.TestCase):
         text = "".join(e.get("text", "") for e in events if e["t"] == "chunk")
         self.assertIn("```edit", text)
 
+    def stream(self, path, body, headers=None):
+        c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=60)
+        h = {"Host": f"127.0.0.1:{PORT}", "X-Studio": "1", "Origin": f"http://127.0.0.1:{PORT}", "Content-Type": "application/json"}
+        h.update(headers or {})
+        c.request("POST", path, body=json.dumps(body).encode(), headers=h)
+        r = c.getresponse()
+        raw = r.read().decode()
+        c.close()
+        if r.status != 200:
+            return r.status, raw
+        return r.status, [json.loads(line) for line in raw.splitlines() if line.strip()]
+
+    def test_mock_chat_streams_thinking_before_the_answer(self):
+        st, events = self.stream("/api/chat", {"model": "mock", "messages": [{"role": "user", "content": "hi"}], "context": {}})
+        kinds = [e["t"] for e in events]
+        self.assertIn("think", kinds)
+        self.assertLess(kinds.index("think"), kinds.index("chunk"))
+
+    def test_terminal_refuses_other_sites(self):
+        for h in ({"X-Studio": ""}, {"Origin": "https://evil.example"}):
+            st, _ = self.stream("/api/term/run", {"cmd": "echo pwned", "id": "t1", "cwd": WS}, h)
+            self.assertEqual(st, 403, h)
+
+    @unittest.skipUnless(os.name == "nt", "the terminal runs PowerShell (Windows)")
+    def test_terminal_runs_in_the_folder_it_is_given(self):
+        st, events = self.stream("/api/term/run", {"cmd": "(Get-Location).Path", "id": "t2", "cwd": WS})
+        self.assertEqual(st, 200)
+        out = "".join(e.get("s", "") for e in events if e["t"] == "out")
+        self.assertEqual(os.path.normcase(out.strip()), os.path.normcase(os.path.realpath(WS)))
+        self.assertEqual(events[-1]["t"], "exit")
+        self.assertEqual(events[-1]["code"], 0)
+        st, j = request("GET", "/api/term/state?id=t2")
+        self.assertEqual(j["history"][0], "(Get-Location).Path")
+
+    def test_qa_scan_streams_log_then_report(self):
+        st, events = self.stream("/api/qa/scan", {"root": WS})
+        self.assertEqual(st, 200)
+        self.assertEqual(events[0]["t"], "log")
+        rep = events[-1]["report"]
+        self.assertEqual(events[-1]["t"], "report")
+        self.assertEqual(len(rep["categories"]), 8)
+        self.assertTrue(any(f["file"].endswith("broken.py") for f in rep["findings"]))
+
+    def test_qa_scan_outside_workspace_refused(self):
+        st, _ = self.stream("/api/qa/scan", {"root": os.path.dirname(ROOT)})
+        self.assertEqual(st, 403)
+
+    def test_model_picks_listed(self):
+        st, j = request("GET", "/api/hub/picks")
+        self.assertEqual(st, 200)
+        self.assertTrue(j["picks"])
+        self.assertTrue(all("/" in p["repo"] and p["quant"] for p in j["picks"]))
+
 
 if __name__ == "__main__":
     unittest.main()

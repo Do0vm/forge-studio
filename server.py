@@ -10,9 +10,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
-from studio import ai, analyze  # noqa: E402
+from studio import ai, analyze, hub, qa, term  # noqa: E402
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 PORT = int(os.environ.get("STUDIO_PORT", "8830"))
 DATA = os.environ.get("STUDIO_DATA") or os.path.join(ROOT, "data")
 WEB = os.path.join(ROOT, "web")
@@ -23,7 +23,8 @@ SECRET_NAMES = re.compile(r"(^\.env(\..*)?$|\.pem$|\.key$|\.pfx$|\.p12$|^id_(rsa
 SECRET_TEXT = re.compile(r"(sk-[A-Za-z0-9_\-]{16,}|sk-ant-[A-Za-z0-9_\-]{10,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|"
                          r"xox[bap]-[A-Za-z0-9\-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|"
                          r"(?i:(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['\"]?[^\s'\"]{6,}))")
-SETTABLE = {"forge_dir", "forge_url", "ollama_exe", "pylib", "explain", "font_size", "model", "ctx_local", "ctx_cloud", "theme_glow", "ai_live"}
+SETTABLE = {"forge_dir", "forge_url", "ollama_exe", "pylib", "explain", "font_size", "model", "ctx_local", "ctx_cloud", "theme_glow", "ai_live",
+           "show_thinking", "models_dir", "term_shell", "agent_bg"}
 
 
 def _default_forge():
@@ -35,7 +36,8 @@ def _default_forge():
 
 def load_settings():
     s = dict(roots=[], recent=[], forge_dir=_default_forge(), forge_url="http://127.0.0.1:8820", ollama_exe="", pylib="",
-             explain=True, font_size=14, model="mock", ctx_local=40000, ctx_cloud=200000, theme_glow=True)
+             explain=True, font_size=14, model="mock", ctx_local=40000, ctx_cloud=200000, theme_glow=True,
+             show_thinking=True, models_dir="", term_shell="powershell", agent_bg=True)
     try:
         s.update(json.load(open(SETTINGS_FILE, encoding="utf-8")))
     except (OSError, ValueError):
@@ -49,8 +51,8 @@ LOCK = threading.Lock()
 
 
 def save_settings():
-    with LOCK:
-        json.dump(S, open(SETTINGS_FILE, "w", encoding="utf-8"), indent=1)
+    with LOCK, open(SETTINGS_FILE, "w", encoding="utf-8") as fh:
+        json.dump(S, fh, indent=1)
 
 
 # ------------------------------------------------------------------ path guard
@@ -250,6 +252,21 @@ class H(BaseHTTPRequestHandler):
                 return self._json(search(inside(q.get("root")), q.get("q", ""), q.get("case") == "1"))
             if u.path == "/api/forge/status":
                 return self._json(forge_status())
+            if u.path == "/api/hub/system":
+                return self._json(hub.system(S))
+            if u.path == "/api/hub/installed":
+                return self._json(hub.installed(S))
+            if u.path == "/api/hub/search":
+                return self._json({"results": hub.search(q.get("q", "")[:120], q.get("author", "")[:60], int(q.get("limit", 40)))})
+            if u.path == "/api/hub/repo":
+                return self._json(hub.repo(q.get("id", "")))
+            if u.path == "/api/hub/picks":
+                return self._json({"picks": picks()})
+            if u.path == "/api/hub/jobs":
+                return self._json({"jobs": hub.JOBS.list()})
+            if u.path == "/api/term/state":
+                t = term.session(q.get("id"), q.get("cwd") or (S["roots"][0] if S["roots"] else None))
+                return self._json({"id": t.id, "cwd": t.cwd, "busy": t.busy(), "history": t.history[:100], "shell": S.get("term_shell", "powershell")})
             if u.path == "/api/forge/events":
                 return self._json(forge(f"/api/run/events?sid={urllib.parse.quote(q.get('sid', ''))}&since={int(q.get('since', 0))}"))
             return self._json({"error": "not found"}, 404)
@@ -263,6 +280,13 @@ class H(BaseHTTPRequestHandler):
         if not self._ok_host():
             return
         if self.headers.get("X-Studio") != "1" or (self.headers.get("Origin") not in (None, f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")):
+            try:  # read (and drop) a small body first, so the refusal reaches the caller instead of a connection reset
+                n = int(self.headers.get("Content-Length") or 0)
+                if 0 < n <= 1 << 20:
+                    self.rfile.read(n)
+            except (ValueError, OSError):
+                pass
+            self.close_connection = True
             return self._json({"error": "requests must come from the Studio window"}, 403)
         u = urllib.parse.urlsplit(self.path)
         try:
@@ -272,6 +296,10 @@ class H(BaseHTTPRequestHandler):
                 return self.chat(b)
             if u.path == "/api/ollama/pull":
                 return self.pull(b)
+            if u.path == "/api/term/run":
+                return self.term_run(b)
+            if u.path == "/api/qa/scan":
+                return self.qa_scan(b)
             self._json(self.post(u.path, b))
         except PermissionError as e:
             self._json({"error": str(e)}, 403)
@@ -341,6 +369,16 @@ class H(BaseHTTPRequestHandler):
                 except Exception:
                     pass
             return {"ok": False, "note": "started; not answering yet"}
+        if path == "/api/hub/check":
+            return {"results": hub.check([str(n) for n in (b.get("names") or [])][:40], S)}
+        if path == "/api/hub/job":
+            return hub.JOBS.add(b.get("kind", "install"), str(b.get("name", "")).strip(), b.get("old"), S)
+        if path == "/api/hub/cancel":
+            return hub.JOBS.cancel(b.get("id"))
+        if path == "/api/hub/clear":
+            return hub.JOBS.clear()
+        if path == "/api/term/kill":
+            return {"ok": term.session(b.get("id")).kill()}
         if path == "/api/forge/evals":
             return forge("/api/evals", {"name": b["name"], "provider": b.get("provider") or "mock"})
         if path == "/api/forge/open-project":
@@ -365,16 +403,54 @@ class H(BaseHTTPRequestHandler):
         self._stream_start()
         stop = threading.Event()
         try:
-            self._emit({"t": "meta", "context_chars": used, "skipped": skipped, "cloud": cloud})
+            loading = model.startswith("ollama/") and not ai.loaded(model.split("/", 1)[1])
+            self._emit({"t": "meta", "context_chars": used, "skipped": skipped, "cloud": cloud, "loading": loading})
             t0 = time.time()
             for chunk in ai.chat(model, msgs, system, S, stop):
-                self._emit({"t": "chunk", "text": chunk})
+                if isinstance(chunk, dict):
+                    self._emit({"t": "think", "text": chunk.get("think", "")})
+                else:
+                    self._emit({"t": "chunk", "text": chunk})
             self._emit({"t": "done", "ms": int((time.time() - t0) * 1000)})
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             stop.set()
         except Exception as e:
             try:
                 self._emit({"t": "error", "error": str(e)})
+            except OSError:
+                pass
+
+    def term_run(self, b):
+        cmd = str(b.get("cmd", ""))
+        if not cmd.strip() or len(cmd) > 8000:
+            raise ValueError("type a command")
+        t = term.session(b.get("id"), b.get("cwd"))
+        if t.busy():
+            raise RuntimeError("a command is still running: press Ctrl+C (Stop) first")
+        self._stream_start()
+        try:
+            for ev in t.run(cmd, "cmd" if b.get("shell", S.get("term_shell")) == "cmd" else "powershell"):
+                self._emit(ev)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            t.kill()  # the window went away: don't leave the command running
+        except Exception as e:
+            try:
+                self._emit({"t": "err", "s": f"{e}\n"})
+                self._emit({"t": "exit", "code": -1, "ms": 0, "cwd": t.cwd})
+            except OSError:
+                pass
+
+    def qa_scan(self, b):
+        root = inside(b.get("root"))
+        self._stream_start()
+        try:
+            rep = qa.scan(root, emit=lambda s: self._emit({"t": "log", "s": s}))
+            self._emit({"t": "report", "report": rep})
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+        except Exception as e:
+            try:
+                self._emit({"t": "error", "error": f"{type(e).__name__}: {e}"})
             except OSError:
                 pass
 
@@ -394,6 +470,26 @@ class H(BaseHTTPRequestHandler):
                 self._emit({"error": str(e)})
             except OSError:
                 pass
+
+
+DEFAULT_PICKS = [
+    dict(repo="unsloth/Qwen3.5-4B-GGUF", quant="Q4_K_M", why="Small and fast: quick answers, runs on any 6 GB+ GPU"),
+    dict(repo="unsloth/Qwen3.5-9B-GGUF", quant="Q4_K_M", why="Best all-rounder that fits an 8 GB GPU"),
+    dict(repo="unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF", quant="Q4_K_M", why="DeepSeek R1 reasoning, distilled to 8B"),
+    dict(repo="unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF", quant="UD-IQ3_XXS", why="Coding model; MoE, so it runs part-in-RAM at usable speed"),
+]
+
+
+def picks():
+    """Suggested models: data/picks.json if you keep your own list there, else a small default set."""
+    try:
+        with open(os.path.join(DATA, "picks.json"), encoding="utf-8") as fh:
+            j = json.load(fh)
+        if isinstance(j, list) and j:
+            return j
+    except (OSError, ValueError):
+        pass
+    return DEFAULT_PICKS
 
 
 def search(root, q, case=False, limit=400):
@@ -466,6 +562,7 @@ def watchdog(httpd):
     while True:
         time.sleep(10)
         if LAST_PING[0] and time.time() - LAST_PING[0] > 75:
+            term.kill_all()
             if ai.SERVER.running():
                 ai.SERVER.stop()
             httpd.shutdown()
@@ -488,8 +585,19 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        term.kill_all()
         if ai.SERVER.running():
             ai.SERVER.stop()
+
+
+def _after_job(j):
+    """A replace that finished: if the chat was using the old model, move it to the new one."""
+    if j["kind"] == "replace" and j.get("old") and S.get("model") == "ollama/" + j["old"]:
+        S["model"] = "ollama/" + j["name"]
+        save_settings()
+
+
+hub.JOBS.on_done = _after_job
 
 
 if __name__ == "__main__":
