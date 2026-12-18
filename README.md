@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/Do0vm/forge-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/Do0vm/forge-studio/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B%20stdlib%20only-f5e30f?labelColor=141418)
-![tests](https://img.shields.io/badge/tests-49%20passing-3dff6a?labelColor=141418)
+![tests](https://img.shields.io/badge/tests-50%20passing-3dff6a?labelColor=141418)
 ![models](https://img.shields.io/badge/models-Ollama%20%C2%B7%20Claude%20%C2%B7%20offline%20demo-3ccfff?labelColor=141418)
 
 ![Node graph](docs/img/graph.png)
@@ -63,7 +63,7 @@ Requirements: Python 3.10+ and a browser with WebGL. Optional: [Ollama](https://
 
 Local models: point **Settings > Models folder** at a big drive (Studio reads `OLLAMA_MODELS` if it is already set), then use **Model library** to search and install. The Ollama that Studio starts uses that folder.
 
-Tests: `python -m unittest discover -s tests` (49 tests: analysis, host and origin checks, workspace confinement, secret handling, save conflicts and backups, chat and thinking streams, QA rules and scoring, terminal exit codes and `cd`, cross-site terminal refusal, Hugging Face quant parsing and repo-id checks).
+Tests: `python -m unittest discover -s tests` (50 tests: analysis, host and origin checks, workspace confinement, secret handling, save conflicts and backups, chat and thinking streams, QA rules and scoring, terminal exit codes and `cd`, cross-site terminal refusal, Hugging Face quant parsing, default-file installs and repo-id checks).
 
 ## Safety model
 
