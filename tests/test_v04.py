@@ -234,6 +234,12 @@ class Bench(unittest.TestCase):
         self.assertEqual(cat, {"coding": 0.5, "reasoning": 1.0})
         self.assertEqual(overall, 0.75)
 
+    def test_an_answer_lost_to_thinking_says_so(self):
+        self.assertEqual(bench.answer_of("<think>still going and going"), "")
+        self.assertIn("still thinking", bench.empty_reason("<think>still going and going", {"done_reason": "length"}))
+        self.assertIn("token limit", bench.empty_reason("", {"done_reason": "length"}))
+        self.assertEqual(bench.empty_reason("", {"done_reason": "stop"}), "empty answer")
+
     def test_saving_while_the_window_reads_results(self):
         """The Lab polls the results every 2 s while the bake-off saves them: on Windows an open reader made the save fail."""
         import threading

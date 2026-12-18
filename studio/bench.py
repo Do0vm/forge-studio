@@ -241,6 +241,17 @@ def answer_of(content):
     return c.strip()
 
 
+def empty_reason(raw, reply=None):
+    """Why an answer came back empty: a model that never closed its <think> ran out of tokens while still thinking.
+    Grading the empty text instead would blame the answer (e.g. a NameError for code that was never written)."""
+    raw = raw or ""
+    if re.match(r"\s*<think>", raw) and "</think>" not in raw:
+        return "no answer: it ran out of tokens while still thinking (<think> never closed)"
+    if (reply or {}).get("done_reason") == "length":
+        return "no answer: it hit the token limit"
+    return "empty answer"
+
+
 def scores(tasks):
     by = {}
     for tid, r in tasks.items():
@@ -333,13 +344,14 @@ class Bench:
                     t0 = time.time()
                     try:
                         j = _chat(m, t.get("system", SYS_PLAIN), t["prompt"], think)
-                        out = answer_of((j.get("message") or {}).get("content", ""))
+                        raw = (j.get("message") or {}).get("content", "")
+                        out = answer_of(raw)
                         if rec["load_s"] is None:
                             rec["load_s"] = round(j.get("load_duration", 0) / 1e9, 1)
                         n, d = j.get("eval_count", 0), j.get("eval_duration", 0) / 1e9
                         toks += n
                         secs += d
-                        ok, why = grade(t, out)
+                        ok, why = grade(t, out) if out else (False, empty_reason(raw, j))
                     except Exception as e:  # model failed to load, timed out, Ollama stopped...
                         out, ok, why = "", False, f"error: {str(e)[:160]}"
                         rec["errors"] += 1
