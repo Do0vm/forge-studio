@@ -1,6 +1,5 @@
-/* TERMINAL (bottom panel): run your own commands in PowerShell or cmd, in your project folder. Output streams in.
-   You drive it; the AI has no access to it. Ctrl+C stops the running command. Interactive programs can't take
-   keyboard input here (no prompts, REPLs or editors): run commands that finish on their own. */
+/* SIMPLE TERMINAL (fallback): one command at a time, output streamed in. Used when the real terminal (pty.js) isn't
+   available, or when you pick SIMPLE. Interactive programs can't take keyboard input in this mode. */
 (function () {
   'use strict';
   const {ST, $, esc, api, stream, toast, cmd} = Studio;
@@ -84,16 +83,12 @@
   }
   function actions() {
     return `<span class="seg sm" data-tipt="Which shell runs your commands"><button data-tsh="powershell" class="${T.shell !== 'cmd' ? 'on' : ''}">PS</button><button data-tsh="cmd" class="${T.shell === 'cmd' ? 'on' : ''}">CMD</button></span>
-      <button class="iconbtn" data-ta="stop" data-tipt="Stop the running command (Ctrl+C)" ${T.busy ? '' : 'disabled'}>■</button>`;
+      <button class="iconbtn" data-ta="lstop" data-tipt="Stop the running command (Ctrl+C)" ${T.busy ? '' : 'disabled'}>■</button>`;
   }
   document.addEventListener('click', e => {
-    const s = e.target.closest('[data-tsh]'); if (s) { T.shell = s.dataset.tsh; ST.settings.term_shell = T.shell; api('/api/settings', {term_shell: T.shell}).catch(() => {}); prompt(); Studio.renderPanel(); return; }
-    const a = e.target.closest('[data-ta]'); if (a && a.dataset.ta === 'stop') stop();
+    const s = e.target.closest('[data-tsh]'); if (s && !Studio.term.pty) { T.shell = s.dataset.tsh; ST.settings.term_shell = T.shell; api('/api/settings', {term_shell: T.shell}).catch(() => {}); prompt(); Studio.renderPanel(); return; }
+    const a = e.target.closest('[data-ta]'); if (a && a.dataset.ta === 'lstop') stop();
   });
-  function show(cwd) { ST.panel = 'terminal'; Studio.togglePanel(true); Studio.renderPanel(); if (cwd) ensure(cwd); }
-
-  Studio.term = {render, actions, run: async (c, cwd) => { show(); if (cwd && cwd.toLowerCase() !== (T.cwd || '').toLowerCase()) { await ensure(); await run('cd "' + cwd + '"'); } return run(c); }, show, clear, get busy() { return !!T.busy; }};
-  cmd('terminal', 'Show Terminal', () => show(), 'Ctrl+`', 'View');
-  cmd('termClear', 'Clear Terminal', clear, '', 'Terminal');
-  cmd('termStop', 'Stop Running Command', stop, '', 'Terminal');
+  
+  Studio.lineTerm = {render, actions, run: async (c, cwd) => { if (cwd && cwd.toLowerCase() !== (T.cwd || '').toLowerCase()) { await ensure(); await run('cd "' + cwd + '"'); } return run(c); }, clear, stop, get busy() { return !!T.busy; }};
 })();

@@ -123,7 +123,14 @@
       <label class="field row" style="gap:8px"><input type="checkbox" data-k="agent_bg" ${s.agent_bg !== false ? 'checked' : ''}><span>Faint agent terminal behind the 3D views</span></label>
       ${f('ctx_local', 'Context limit, local models (characters)', 'Small models get lost in long context.', 'number')}${f('ctx_cloud', 'Context limit, Claude (characters)', '', 'number')}
       <div class="label" style="margin-top:14px">EDITOR</div>${f('font_size', 'Font size', '', 'number')}
-      <label class="field"><span>Terminal shell</span><select data-k="term_shell"><option value="powershell" ${s.term_shell !== 'cmd' ? 'selected' : ''}>PowerShell</option><option value="cmd" ${s.term_shell === 'cmd' ? 'selected' : ''}>Command Prompt (cmd)</option></select></label>
+      <label class="field"><span>Terminal shell</span><select data-k="term_shell"><option value="powershell" ${s.term_shell !== 'cmd' && s.term_shell !== 'pwsh' ? 'selected' : ''}>PowerShell</option><option value="pwsh" ${s.term_shell === 'pwsh' ? 'selected' : ''}>PowerShell 7 (pwsh)</option><option value="cmd" ${s.term_shell === 'cmd' ? 'selected' : ''}>Command Prompt (cmd)</option></select></label>
+      <label class="field"><span>Terminal mode</span><select data-k="term_mode"><option value="pty" ${s.term_mode !== 'line' ? 'selected' : ''}>Real shell (interactive: prompts, REPLs, editors)</option><option value="line" ${s.term_mode === 'line' ? 'selected' : ''}>Simple (one command at a time)</option></select></label>
+      <div class="label" style="margin-top:14px">CODEBASE SEARCH</div>
+      <label class="field row" style="gap:8px"><input type="checkbox" data-k="rag_auto" ${s.rag_auto !== false ? 'checked' : ''}><span>Search the codebase with every chat question (you can switch it per chat)</span></label>
+      ${f('embed_model', 'Embedding model', 'Empty = the first one installed (nomic-embed-text, Qwen3-Embedding, bge...). Used for meaning-based search.')}
+      <div class="label" style="margin-top:14px">FINE-TUNING (MODEL LAB)</div>${f('train_python', 'Training Python', 'python.exe of a venv with PyTorch (CUDA), transformers, peft and bitsandbytes.')}
+      ${f('hf_home', 'Base model cache', 'Where base models download from Hugging Face (several GB each).')}
+      ${f('llama_cpp', 'llama.cpp folder', 'Optional. A llama.cpp checkout (convert_hf_to_gguf.py + gguf-py). Needed to import a fine-tune into Ollama on Windows: Studio converts it to GGUF first.')}
       <button class="btn pri" id="ssave" style="margin-top:8px">Save settings</button>
       <p class="small dim" style="margin-top:14px">Settings, recent folders and save backups live in the Studio data folder on this PC.</p></div>`;
     $('#ssave').onclick = async () => { const b = {}; el.querySelectorAll('[data-k]').forEach(i => b[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value.trim());

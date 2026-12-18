@@ -19,7 +19,7 @@
     const inp = $('#cin'); inp.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
     inp.oninput = () => { inp.style.height = 'auto'; inp.style.height = Math.min(220, inp.scrollHeight) + 'px'; };
     $('#ctx').onclick = e => { const x = e.target.closest('[data-cx]'); if (!x) return; const k = x.dataset.cx;
-      if (k === 'file') C.useFile = !C.useFile; else if (k === 'arch') C.arch = !C.arch; else C.attached = C.attached.filter(p => p !== k); drawCtx(); };
+      if (k === 'file') C.useFile = !C.useFile; else if (k === 'arch') C.arch = !C.arch; else if (k === 'search') C.search = !searchOn(); else if (k === 'index') return indexNow(); else C.attached = C.attached.filter(p => p !== k); drawCtx(); };
     $('#msgs').onclick = onMsgClick;
     modelChanged(); drawCtx(); drawMsgs(); thinkChip();
   }
@@ -32,7 +32,25 @@
     el.innerHTML = `<span class="small dim">Context:</span>` + (t ? `<span class="chip ${C.useFile ? '' : 'm'}" data-cx="file" style="cursor:pointer" data-tipt="Current file: click to include or leave out">${C.useFile ? '✓' : '○'} ${esc(t.title)}</span>` : '')
       + (s ? `<span class="chip">✂ selection ${s.start}-${s.end}</span>` : '')
       + C.attached.map(p => `<span class="chip c">${esc(base(p))} <span class="x" data-cx="${esc(p)}">✕</span></span>`).join('')
-      + (ST.roots.length ? `<span class="chip ${C.arch ? 'c' : 'm'}" data-cx="arch" style="cursor:pointer" data-tip="arch_ctx">${C.arch ? '✓' : '○'} architecture</span>` : '');
+      + (ST.roots.length ? `<span class="chip ${C.arch ? 'c' : 'm'}" data-cx="arch" style="cursor:pointer" data-tip="arch_ctx">${C.arch ? '✓' : '○'} architecture</span>` : '')
+      + (ST.roots.length ? `<span class="chip ${searchOn() ? 'c' : 'm'}" data-cx="search" style="cursor:pointer" data-tip="rag_chip">${searchOn() ? '✓' : '○'} search codebase</span>` + ragChip() : '');
+  }
+  // ------------------------------------------------------------ codebase search (RAG)
+  const searchOn = () => C.search === undefined ? ST.settings.rag_auto !== false : C.search;
+  function searchRoot() { const t = curFileTab(); return (t && rootOf(t.path)) || ST.roots[0]; }
+  function ragChip() {
+    const r = searchRoot(); if (!r) return ''; C.rag = C.rag || {}; const i = C.rag[r];
+    if (i === undefined) { C.rag[r] = null; Studio.api('/api/rag/status?root=' + encodeURIComponent(r)).then(j => { C.rag[r] = j; drawCtx(); }).catch(() => { C.rag[r] = {indexed: false}; }); return ''; }
+    if (C.indexing) return `<span class="chip m">indexing… ${esc(C.indexing)}</span>`;
+    if (!i) return '';
+    return `<span class="chip m" data-cx="index" style="cursor:pointer" data-tip="rag_index">${!i.indexed ? '⟳ build index' : i.vectors ? `⟳ ${i.chunks} parts · keyword + meaning` : `⟳ ${i.chunks} parts · keyword only`}</span>`;
+  }
+  async function indexNow() {
+    const r = searchRoot(); if (!r || C.indexing) return; C.indexing = 'starting'; drawCtx(); let info = null, err = null;
+    try { await stream('/api/rag/index', {root: r, embed: true}, ev => { if (ev.t === 'log') { C.indexing = ev.s.slice(0, 60); log('index: ' + ev.s); drawCtx(); } else if (ev.t === 'done') info = ev.info; else if (ev.t === 'error') err = ev.error; }); }
+    catch (e) { err = e.message; }
+    C.indexing = null; C.rag[r] = undefined; drawCtx();
+    if (err) toast('Index failed: ' + err, 'err'); else toast(info && info.vectors ? 'Codebase indexed: keyword + meaning search' : 'Codebase indexed (keyword search; start Ollama with an embedding model for meaning search)');
   }
   setInterval(() => { const t = activeTab(); if (t && t.ed) ST.lastFileTab = t; if (!$('#chat').classList.contains('hide')) drawCtx(); }, 1200);
   function attachPicker() {
@@ -75,9 +93,10 @@
   const langFor = h => ({py: 'python', python: 'python', js: 'javascript', javascript: 'javascript', ts: 'typescript', typescript: 'typescript', html: 'html', css: 'css', json: 'json', bash: 'shell', sh: 'shell', powershell: 'powershell', ps1: 'powershell', lua: 'lua', sql: 'sql', md: 'markdown'}[h.toLowerCase()] || 'text');
   function drawMsgs() {
     const el = $('#msgs'); if (!el) return;
-    if (!C.msgs.length) { el.innerHTML = `<div class="pad"><div class="label">ASK ABOUT YOUR CODE</div><p class="muted small">The current file is attached automatically. Select code to ask about just that part. The AI suggests edits as diffs; nothing changes until you apply, and nothing is saved until you press Ctrl+S.</p>
+    if (!C.msgs.length) { el.innerHTML = `<div class="pad"><div class="label">ASK ABOUT YOUR CODE</div><p class="muted small">The current file is attached automatically. Select code to ask about just that part. The AI suggests edits as diffs; nothing changes until you apply, and nothing is saved until you press Ctrl+S (or Save all in Source Control). With <b>search codebase</b> on, the best-matching parts of the whole project are sent too.</p>
       ${['Explain this file', 'Find bugs in this file', 'Add docstrings / comments', 'Where should a new feature go? (uses architecture)'].map(q => `<div class="tr" data-q="${esc(q)}"><span class="fi c">›</span><span class="nm">${esc(q)}</span></div>`).join('')}</div>`; return; }
     el.innerHTML = C.msgs.map((m, i) => `<div class="msg ${m.role}"><div class="who">${m.role === 'user' ? 'You' : esc(m.model || 'AI')}${m.meta ? ` <span class="dim">· ${m.meta}</span>` : ''}</div>
+      ${m.found ? `<div class="found"><span class="small dim" data-tip="rag_found">Found in codebase:</span>${m.found.map((f, k) => `<span class="chip" data-found="${i}:${k}" style="cursor:pointer" title="matched by ${esc(f.why)}">${esc(base(f.file))}:${f.start}${f.name ? ' · ' + esc(f.name) : ''}</span>`).join('')}</div>` : ''}
       ${m.think ? thinkHtml(m, i) : ''}<div class="bd ${m.streaming ? 'typing' : ''}">${m.role === 'user' ? esc(m.content) : md(m.content, i) || (m.streaming ? '' : '<span class="dim">(empty reply)</span>')}${m.error ? `<div class="note bad">${esc(m.error)}</div>` : ''}</div>
       ${m.role === 'assistant' && !m.streaming && parseEdits(m.content).length > 1 ? '<div class="row" style="margin-top:6px"><button class="btn sm" data-all="' + i + '">Apply all edits</button></div>' : ''}</div>`).join('');
     el.scrollTop = el.scrollHeight;
@@ -89,6 +108,7 @@
   async function onMsgClick(e) {
     const th = e.target.closest('[data-think]'); if (th) { const m = C.msgs[+th.dataset.think]; m.thinkOpen = !(m.thinkOpen ?? (m.streaming && !m.content)); drawMsgs(); return; }
     const q = e.target.closest('[data-q]'); if (q) { const t = q.dataset.q; if (t.includes('architecture')) C.arch = true; $('#cin').value = t; send(); return; }
+    const fd = e.target.closest('[data-found]'); if (fd) { const [mi, k] = fd.dataset.found.split(':').map(Number); const m = C.msgs[mi], f = m.found[k]; Studio.openFile(m.foundRoot.replace(/[\\/]$/, '') + '\\' + f.file.replace(/\//g, '\\'), f.start); return; }
     const cp = e.target.closest('[data-copy]'); if (cp) { navigator.clipboard.writeText(cp.closest('.cb').querySelector('pre').innerText); toast('Copied'); return; }
     const all = e.target.closest('[data-all]'); if (all) { const mi = +all.dataset.all; const eds = parseEdits(C.msgs[mi].content); for (let k = 0; k < eds.length; k++) await doApply(mi, mi + ':' + k, eds[k]); return; }
     const b = e.target.closest('[data-e]'); if (!b) return; const card = b.closest('[data-edit]'); const [mi, k] = card.dataset.edit.split(':').map(Number); const ed = parseEdits(C.msgs[mi].content)[k]; if (!ed) return;
@@ -98,14 +118,15 @@
       let p; try { p = await Studio.previewEdit(ed); } catch (er) { return toast(er.message, 'err'); }
       dialog(`<h2>Review edit</h2><div class="row" style="margin-bottom:8px"><span class="chip">${esc(p.path)}</span>${p.create ? '<span class="pill c">new file</span>' : ''}${p.ok && p.loc.loose ? '<span class="pill warn" data-tipt="The AI quoted the code with different spacing; Studio matched it line by line.">loose match</span>' : ''}</div>
         ${p.ok ? `<div class="diff">${Studio.diffHtml(p.diff)}</div><p class="small muted">Applying changes the editor only. Save with Ctrl+S when you're happy; every save keeps a backup.</p>` : `<div class="note bad">${esc(p.reason)}</div><div class="label">The AI wanted to find</div><div class="diff">${esc(ed.search)}</div>`}
-        <div class="acts"><button class="btn" data-close>Close</button>${p.ok ? '<button class="btn pri" id="dapply">Apply to editor</button>' : ''}</div>`, (el, close) => { const a = el.querySelector('#dapply'); if (a) a.onclick = () => { close(); doApply(mi, card.dataset.edit, ed); }; });
+        <div class="acts"><button class="btn" data-close>Close</button>${p.ok ? '<button class="btn" id="dapply">Apply to editor</button><button class="btn pri" id="dsave" data-tipt="Apply and save the file now (a backup of the old version is kept)">Apply &amp; save</button>' : ''}</div>`, (el, close) => { const a = el.querySelector('#dapply'); if (a) a.onclick = () => { close(); doApply(mi, card.dataset.edit, ed); };
+          const sv = el.querySelector('#dsave'); if (sv) sv.onclick = async () => { close(); const r = await doApply(mi, card.dataset.edit, ed); if (r && r.ok) { const t = ST.tabs.find(x => x.id === 'file:' + r.path.toLowerCase()); if (t) { await Studio.save(t); toast('Applied and saved (backup kept)'); } } }; });
     }
   }
   async function doApply(mi, id, ed) {
     const m = C.msgs[mi]; m.edits = m.edits || {};
     try { const r = await Studio.applyEdit(ed); m.edits[id] = r.ok ? {state: 'applied', path: r.path, line: r.line} : {state: 'failed', reason: r.reason}; if (!r.ok) toast(r.reason, 'err'); }
     catch (e) { m.edits[id] = {state: 'failed', reason: e.message}; toast(e.message, 'err'); }
-    drawMsgs();
+    drawMsgs(); return m.edits[id] && m.edits[id].state === 'applied' ? {ok: true, path: m.edits[id].path} : {ok: false};
   }
 
   // ------------------------------------------------------------ send
@@ -115,7 +136,7 @@
     const t = curFileTab(), sel = selection(); const m = ST.models.find(x => x.id === ST.model) || {label: 'Offline demo', provider: 'mock'};
     const files = []; const add = p => { if (!files.some(f => f.path.toLowerCase() === p.toLowerCase())) { const b = Studio.buffer(p); files.push({path: p, rel: rel(p), ...(b !== null ? {text: b} : {})}); } };
     if (t && C.useFile) add(t.path); C.attached.forEach(add);
-    const archRoot = C.arch ? (opts.arch || (t && rootOf(t.path)) || ST.roots[0]) : null;
+    const archRoot = C.arch ? (opts.arch || (t && rootOf(t.path)) || ST.roots[0]) : null; const sRoot = searchOn() && ST.roots.length ? searchRoot() : null;
     C.msgs.push({role: 'user', content: text});
     const a = {role: 'assistant', content: '', streaming: true, model: m.label}; C.msgs.push(a); drawMsgs();
     const hist = C.msgs.filter(x => !x.streaming && !x.error).map(x => ({role: x.role, content: x.content}));
@@ -126,9 +147,9 @@
     AG.log('sys', `REQUEST → ${m.label} [${m.provider === 'anthropic' ? 'cloud · Anthropic' : m.provider === 'ollama' ? 'local · this PC' : 'offline demo'}]${files.length ? ' · files: ' + files.map(f => f.rel || base(f.path)).join(', ') : ''}${sel ? ` · selection ${sel.start}-${sel.end}` : ''}${archRoot ? ' · architecture map' : ''}`);
     AG.log('sys', 'question: ' + text.replace(/\s+/g, ' ').slice(0, 220));
     try {
-      await stream('/api/chat', {model: ST.model, messages: hist, context: {files, selection: sel, arch: archRoot}}, ev => {
+      await stream('/api/chat', {model: ST.model, messages: hist, context: {files, selection: sel, arch: archRoot, ...(sRoot ? {search: {root: sRoot}} : {})}}, ev => {
         if (Studio.aiviz) { if (ev.t === 'meta') Studio.aiviz.meta(ev); }
-        if (ev.t === 'meta') { a.meta = `${(ev.context_chars / 1000).toFixed(1)}k chars context${ev.skipped.length ? ' · skipped: ' + ev.skipped.join(', ') : ''}`;
+        if (ev.t === 'meta') { a.meta = `${(ev.context_chars / 1000).toFixed(1)}k chars context${ev.skipped.length ? ' · skipped: ' + ev.skipped.join(', ') : ''}`; if (ev.found && ev.found.length) { a.found = ev.found; a.foundRoot = sRoot; AG.log('sys', `codebase search found ${ev.found.length} parts: ` + ev.found.map(f => f.file + ':' + f.start).join(', ')); }
           AG.log('sys', `context sent: ${(ev.context_chars / 1000).toFixed(1)}k chars${ev.skipped.length ? ' · held back: ' + ev.skipped.join(', ') : ''} · waiting for the model`);
           if (ev.loading) { AG.log('sys', `loading ${m.label} from disk into memory first (it was unloaded): this can take a minute on a hard drive`); a.meta += ' · loading model'; } }
         else if (ev.t === 'think') { a.think = (a.think || '') + ev.text; AG.stream('think', ev.text); if (Studio.aiviz) Studio.aiviz.think(a.think); if (Date.now() - last > 120) { last = Date.now(); drawMsgs(); } }

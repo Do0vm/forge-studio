@@ -128,17 +128,17 @@
     Edit: () => [{label: 'Undo', key: 'Ctrl+Z', run: () => document.execCommand('undo')}, {label: 'Redo', key: 'Ctrl+Y', run: () => document.execCommand('redo')}, '-',
       {label: 'Find', key: 'Ctrl+F', run: () => runCmd('find')}, {label: 'Find in Files', key: 'Ctrl+Shift+F', run: () => runCmd('searchView')}, {label: 'Go to Line…', key: 'Ctrl+G', run: () => palette('line')}],
     View: () => [{label: 'Command Palette…', key: 'Ctrl+Shift+P', run: () => palette('cmd')}, {label: 'Quick Open File…', key: 'Ctrl+P', run: () => palette('file')}, '-',
-      {label: 'Explorer', key: 'Ctrl+Shift+E', run: () => showSide('explorer')}, {label: 'Node Graph', key: 'Ctrl+Shift+G', run: () => runCmd('graph')}, {label: '3D Architecture', key: 'Ctrl+Shift+3', run: () => runCmd('city')},
+      {label: 'Explorer', key: 'Ctrl+Shift+E', run: () => showSide('explorer')}, {label: 'Source Control', key: 'Ctrl+Shift+H', run: () => showSide('scm')}, {label: 'Node Graph (3D + point cloud)', key: 'Ctrl+Shift+G', run: () => runCmd('graph')}, {label: 'Node Graph (classic 2D)', run: () => runCmd('graph2d')}, {label: '3D Architecture', key: 'Ctrl+Shift+3', run: () => runCmd('city')},
       {label: 'QA & Debug (3D readiness)', key: 'Ctrl+Shift+Q', run: () => runCmd('qa')}, {label: 'AI Live View', run: () => runCmd('aiLive')},
-      {label: 'Models', run: () => showSide('models')}, {label: 'Model Library (Hugging Face)', run: () => runCmd('library')}, {label: 'Harness Forge', run: () => showSide('harness')}, '-',
+      {label: 'Models', run: () => showSide('models')}, {label: 'Model Lab (bake-off)', key: 'Ctrl+Shift+L', run: () => runCmd('lab')}, {label: 'Model Library (Hugging Face)', run: () => runCmd('library')}, {label: 'Harness Forge', run: () => showSide('harness')}, '-',
       {label: 'Terminal', key: 'Ctrl+`', run: () => runCmd('terminal')},
       {label: 'Toggle Side Bar', key: 'Ctrl+B', run: () => toggleSide()}, {label: 'Toggle Panel', key: 'Ctrl+J', run: () => togglePanel()}, {label: 'Toggle AI Chat', key: 'Ctrl+Alt+I', run: () => toggleChat()},
       {label: 'Explain Mode', key: 'F1', run: () => setExplain(!document.body.classList.contains('explain'))}],
     Go: () => [{label: 'Go to File…', key: 'Ctrl+P', run: () => palette('file')}, {label: 'Go to Line…', key: 'Ctrl+G', run: () => palette('line')}, {label: 'Next Tab', key: 'Ctrl+Tab', run: () => cycleTab(1)}, {label: 'Previous Tab', key: 'Ctrl+Shift+Tab', run: () => cycleTab(-1)}],
-    AI: () => [{label: 'Ask About This File', key: 'Ctrl+L', run: () => runCmd('askFile')}, {label: 'Explain Selection', run: () => runCmd('explainSel')}, {label: 'New Chat', run: () => runCmd('newChat')}, '-',
-      {label: 'Choose Model…', key: 'Ctrl+Alt+M', run: () => openModelList()}, {label: 'Manage Models', run: () => showSide('models')}, {label: 'Model Library (Hugging Face)…', run: () => runCmd('library')}, '-',
+    AI: () => [{label: 'Ask About This File', key: 'Ctrl+L', run: () => runCmd('askFile')}, {label: 'Explain Selection', run: () => runCmd('explainSel')}, {label: 'New Chat', run: () => runCmd('newChat')}, {label: 'Review All Unsaved Edits', run: () => runCmd('reviewUnsaved')}, '-',
+      {label: 'Choose Model…', key: 'Ctrl+Alt+M', run: () => openModelList()}, {label: 'Manage Models', run: () => showSide('models')}, {label: 'Model Library (Hugging Face)…', run: () => runCmd('library')}, {label: 'Model Lab: Which Model for Which Job', key: 'Ctrl+Shift+L', run: () => runCmd('lab')}, {label: 'Harness Advisor + Fine-tune', run: () => runCmd('labAdvise')}, '-',
       {label: (ST.settings.show_thinking === false ? 'Show' : 'Hide') + ' Model Thinking', run: () => runCmd('thinkToggle')}, {label: 'AI Live View', run: () => runCmd('aiLive')}, {label: 'Agent Terminal Behind 3D Views: ' + (ST.settings.agent_bg === false ? 'off' : 'on'), run: () => runCmd('agentBgToggle')}],
-    Terminal: () => [{label: 'Show Terminal', key: 'Ctrl+`', run: () => runCmd('terminal')}, {label: 'Run Project Tests', run: () => runCmd('qaTests')}, '-',
+    Terminal: () => [{label: 'Show Terminal', key: 'Ctrl+`', run: () => runCmd('terminal')}, {label: 'New Terminal', key: 'Ctrl+Shift+`', run: () => runCmd('termNew')}, {label: 'Run Project Tests', run: () => runCmd('qaTests')}, '-',
       {label: 'Stop Running Command', key: 'Ctrl+C', run: () => runCmd('termStop')}, {label: 'Clear Terminal', run: () => runCmd('termClear')}],
     Help: () => [{label: 'Welcome', run: () => runCmd('welcome')}, {label: 'Keyboard Shortcuts', run: () => runCmd('shortcuts')}, {label: 'Explain Mode', key: 'F1', run: () => setExplain(!document.body.classList.contains('explain'))}, '-', {label: 'About Forge Studio', run: () => runCmd('about')}],
   };
@@ -158,17 +158,19 @@
     qa: '<svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
     library: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6"/><rect x="4" y="14" width="16" height="6"/><path d="M7.5 7h.01M7.5 17h.01M11 7h6M11 17h6"/></svg>',
     terminal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="m7 10 3 2-3 2M12.5 15h4.5"/></svg>',
+    scm: '<svg viewBox="0 0 24 24"><circle cx="6" cy="5.5" r="2.2"/><circle cx="6" cy="18.5" r="2.2"/><circle cx="18" cy="8.5" r="2.2"/><path d="M6 7.7v8.6M18 10.7c0 4-6 3.2-11 6"/></svg>',
+    lab: '<svg viewBox="0 0 24 24"><path d="M9.5 3h5M10.5 3v6L5 19.5a1.2 1.2 0 0 0 1 1.5h12a1.2 1.2 0 0 0 1-1.5L13.5 9V3"/><path d="M7.5 15h9"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'};
   function side(id, def) { SIDES[id] = def; }
   function drawActivity() {
-    const top = ['explorer', 'search', 'graph', 'city', 'qa', 'chat', 'models', 'library', 'terminal', 'harness'];
-    $('#activity').innerHTML = top.map(k => `<button data-a="${k}" data-tip="${k}" class="${(ST.side === k && !$('#side').classList.contains('hide')) || (k === 'chat' && !$('#chat').classList.contains('hide')) ? 'on' : ''}" aria-label="${k}">${ICONS[k]}${k === 'harness' && ST.forge && ST.forge.online ? '<span class="badge">' + (ST.forge.projects || []).length + '</span>' : ''}${k === 'library' && ST.upd ? (ST.upd.updates.length ? '<span class="badge up">' + ST.upd.updates.length + '</span>' : ST.upd.new_models.length ? '<span class="newdot"></span>' : '') : ''}</button>`).join('')
+    const top = ['explorer', 'search', 'scm', 'graph', 'city', 'qa', 'chat', 'models', 'lab', 'library', 'terminal', 'harness'];
+    $('#activity').innerHTML = top.map(k => `<button data-a="${k}" data-tip="${k}" class="${(ST.side === k && !$('#side').classList.contains('hide')) || (k === 'chat' && !$('#chat').classList.contains('hide')) ? 'on' : ''}" aria-label="${k}">${ICONS[k]}${k === 'scm' && ST.gitCount ? '<span class="badge">' + (ST.gitCount > 99 ? '99+' : ST.gitCount) + '</span>' : ''}${k === 'harness' && ST.forge && ST.forge.online ? '<span class="badge">' + (ST.forge.projects || []).length + '</span>' : ''}${k === 'library' && ST.upd ? (ST.upd.updates.length ? '<span class="badge up">' + ST.upd.updates.length + '</span>' : ST.upd.new_models.length ? '<span class="newdot"></span>' : '') : ''}</button>`).join('')
       + `<div class="spacer"></div><button data-a="settings" data-tip="settings" class="${ST.side === 'settings' ? 'on' : ''}">${ICONS.settings}</button>`;
   }
   $('#activity').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
     if (a === 'graph') return runCmd('graph'); if (a === 'city') return runCmd('city'); if (a === 'chat') return toggleChat();
-    if (a === 'qa' || a === 'library') return runCmd(a); if (a === 'terminal') return ST.panel === 'terminal' && !$('#panel').classList.contains('hide') ? togglePanel(false) : runCmd('terminal');
+    if (a === 'qa' || a === 'library' || a === 'lab') return runCmd(a); if (a === 'terminal') return ST.panel === 'terminal' && !$('#panel').classList.contains('hide') ? togglePanel(false) : runCmd('terminal');
     if (ST.side === a && !$('#side').classList.contains('hide')) toggleSide(); else showSide(a);
   });
   function showSide(id) { ST.side = id; $('#side').classList.remove('hide'); $('#sash-side').classList.remove('hide'); const d = SIDES[id]; $('#sidehead').innerHTML = `<span>${esc(d.title)}</span><span class="acts">${d.actions ? d.actions() : ''}</span>`; d.render($('#sidebody')); drawActivity(); }
@@ -306,7 +308,7 @@
     const map = {'Ctrl+P': () => palette('file'), 'Ctrl+Shift+P': () => palette('cmd'), 'F1': () => setExplain(!document.body.classList.contains('explain')), 'Ctrl+B': toggleSide, 'Ctrl+J': () => togglePanel(),
       'Ctrl+Alt+I': () => toggleChat(), 'Ctrl+L': () => runCmd('askFile'), 'Ctrl+S': () => runCmd('save'), 'Ctrl+W': () => runCmd('closeTab'), 'Ctrl+G': () => palette('line'), 'Ctrl+Shift+F': () => runCmd('searchView'),
       'Ctrl+Shift+E': () => showSide('explorer'), 'Ctrl+Shift+G': () => runCmd('graph'), 'Ctrl+Shift+#': () => runCmd('city'), 'Ctrl+Shift+3': () => runCmd('city'), 'Ctrl+,': () => runCmd('settings'), 'Ctrl+N': () => runCmd('newFile'),
-      'Ctrl+`': () => runCmd('terminal'), 'Ctrl+Shift+Q': () => runCmd('qa'),
+      'Ctrl+`': () => runCmd('terminal'), 'Ctrl+Shift+~': () => runCmd('termNew'), 'Ctrl+Shift+Q': () => runCmd('qa'), 'Ctrl+Shift+H': () => showSide('scm'), 'Ctrl+Shift+L': () => runCmd('lab'),
       'Ctrl+Tab': () => cycleTab(1), 'Ctrl+Shift+Tab': () => cycleTab(-1), 'Ctrl+Alt+M': openModelList, 'Ctrl+F': () => runCmd('find')};
     if (map[k]) { e.preventDefault(); map[k](); }
     if (e.key === 'Escape') { $('#menu').hidden = true; const dl = $('.ddlist'); if (dl) dl.remove(); }

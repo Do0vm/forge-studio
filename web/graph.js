@@ -151,6 +151,6 @@
     }
     openTab(T);
   }
-  cmd('graph', 'Open Node Graph', (root, focus) => openGraph(typeof root === 'string' ? root : null, focus), 'Ctrl+Shift+G', 'View');
+  cmd('graph2d', 'Open Node Graph (classic 2D)', (root, focus) => openGraph(typeof root === 'string' ? root : null, focus), '', 'View');
   Studio.openGraph = openGraph;
 })();

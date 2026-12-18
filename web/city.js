@@ -89,6 +89,15 @@
       T.baseColor = files.map(f => f.error ? 0xff5a67 : (LANGC[f.lang] || 0x8a8a96));
       files.forEach((f, i) => { const h = T.mode === 'layers' ? Math.min(6, H(f) * 0.45) : H(f); m4.makeScale(1, h, 1); m4.setPosition(pos[i]); M.setMatrixAt(i, m4); M.setColorAt(i, col.setHex(T.baseColor[i]).multiplyScalar(0.85)); f._h = h; });
       M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; T.group.add(M);
+      // git changes: a green beacon above every changed file (same data as Source Control)
+      const grp = T.group; Studio.api('/api/git/changed?root=' + encodeURIComponent(root)).then(r => { const ch = new Map((r.files || []).map(x => [x.path, x.status])); if (!ch.size || T.group !== grp) return;
+        const v = []; files.forEach((f, i) => { if (!ch.has(f.path)) return; const p = pos[i], h = f._h; v.push(p.x, p.y + h + 0.3, p.z, p.x, p.y + h + 4.5, p.z); });
+        if (!v.length) return; const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+        grp.add(new THREE.LineSegments(bg, new THREE.LineBasicMaterial({color: 0x3dff6a, transparent: true, opacity: 0.95})));
+        const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(v.filter((_, k) => k % 6 >= 3), 3));
+        grp.add(new THREE.Points(pg, new THREE.PointsMaterial({color: 0x3dff6a, size: 1.1, sizeAttenuation: true})));
+        const hud = T.wrap && T.wrap.querySelector('.hud'); if (hud && !hud.querySelector('.gch')) hud.insertAdjacentHTML('beforeend', `<div class="gch" style="color:#3dff6a">▲ ${v.length / 6} changed since last commit (git)</div>`);
+      }).catch(() => {});
       if (!files.length) T.wrap.querySelector('.hud').textContent = 'NO CODE FILES FOUND IN THIS FOLDER';
       // import arcs
       const verts = [], cols = []; let n = 0; const ca = new THREE.Color(0xffffff), cb = new THREE.Color(0x3dff6a);
