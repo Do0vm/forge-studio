@@ -30,7 +30,11 @@
   const fmtB = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? (n / 1e3).toFixed(0) + ' KB' : n + ' B';
 
   // ------------------------------------------------------------ toasts, log, dialogs
-  function toast(msg, kind) { const d = document.createElement('div'); d.className = 'toast ' + (kind || ''); d.textContent = msg; $('#toasts').appendChild(d); setTimeout(() => d.remove(), kind === 'err' ? 7000 : 3500); }
+  function toast(msg, kind, onclick) {
+    const d = document.createElement('div'); d.className = 'toast ' + (kind || ''); d.textContent = msg; $('#toasts').appendChild(d);
+    if (onclick) { d.classList.add('act'); d.setAttribute('role', 'button'); d.onclick = () => { d.remove(); onclick(); }; }
+    setTimeout(() => d.remove(), onclick ? 12000 : kind === 'err' ? 7000 : 3500); return d;
+  }
   function log(msg, kind) { ST.logs.push({ts: new Date().toTimeString().slice(0, 8), msg, kind: kind || ''}); if (ST.logs.length > 800) ST.logs.shift(); if (ST.panel === 'output') renderPanel(); }
   function dialog(html, onMount) {
     const d = $('#dialog'); $('.dlg', d).innerHTML = html; d.hidden = false;
@@ -158,7 +162,7 @@
   function side(id, def) { SIDES[id] = def; }
   function drawActivity() {
     const top = ['explorer', 'search', 'graph', 'city', 'qa', 'chat', 'models', 'library', 'terminal', 'harness'];
-    $('#activity').innerHTML = top.map(k => `<button data-a="${k}" data-tip="${k}" class="${(ST.side === k && !$('#side').classList.contains('hide')) || (k === 'chat' && !$('#chat').classList.contains('hide')) ? 'on' : ''}" aria-label="${k}">${ICONS[k]}${k === 'harness' && ST.forge && ST.forge.online ? '<span class="badge">' + (ST.forge.projects || []).length + '</span>' : ''}</button>`).join('')
+    $('#activity').innerHTML = top.map(k => `<button data-a="${k}" data-tip="${k}" class="${(ST.side === k && !$('#side').classList.contains('hide')) || (k === 'chat' && !$('#chat').classList.contains('hide')) ? 'on' : ''}" aria-label="${k}">${ICONS[k]}${k === 'harness' && ST.forge && ST.forge.online ? '<span class="badge">' + (ST.forge.projects || []).length + '</span>' : ''}${k === 'library' && ST.upd ? (ST.upd.updates.length ? '<span class="badge up">' + ST.upd.updates.length + '</span>' : ST.upd.new_models.length ? '<span class="newdot"></span>' : '') : ''}</button>`).join('')
       + `<div class="spacer"></div><button data-a="settings" data-tip="settings" class="${ST.side === 'settings' ? 'on' : ''}">${ICONS.settings}</button>`;
   }
   $('#activity').addEventListener('click', e => {
@@ -241,12 +245,13 @@
       <span class="si btn" data-s="explorer" data-tip="explorer">⌂ ${ST.roots.length} folder${ST.roots.length === 1 ? '' : 's'}</span>
       <span class="si btn" data-s="problems" data-tip="problems">✕ ${ST.problems.length}</span>
       <span class="si btn" data-s="forge" data-tip="forge_link"><span class="led ${ST.forge && ST.forge.online ? 'on' : 'off'}"></span> Harness Forge ${ST.forge && ST.forge.online ? 'online' : 'offline'}</span>
+      ${ST.upd && ST.upd.updates.length ? `<span class="si btn upd" data-s="updates" data-tip="updates">⬆ ${ST.upd.updates.length} model update${ST.upd.updates.length > 1 ? 's' : ''}</span>` : ''}
       <span class="sp"></span>${t && t.statusRight ? t.statusRight() : ''}
       <span class="si btn" data-s="ollama" data-tip="ollama_srv"><span class="led ${ms.ollama ? 'on' : 'off'}"></span> Ollama ${ms.ollama ? (ms.running || []).map(r => r.name).join(', ') || 'idle' : 'off'}</span>
       <span class="si btn" data-s="model" data-tip="model"><span class="led ${m.provider === 'anthropic' ? 'cloud' : m.provider === 'ollama' ? 'on' : ''}"></span> ${esc(m.label)}</span>`;
   }
   $('#statusbar').addEventListener('click', e => { const s = e.target.closest('[data-s]'); if (!s) return; const k = s.dataset.s;
-    if (k === 'problems') { ST.panel = 'problems'; togglePanel(true); renderPanel(); } else if (k === 'model') openModelList(); else if (k === 'ollama') showSide('models'); else if (k === 'forge') showSide('harness'); else showSide('explorer'); });
+    if (k === 'problems') { ST.panel = 'problems'; togglePanel(true); renderPanel(); } else if (k === 'model') openModelList(); else if (k === 'ollama') showSide('models'); else if (k === 'forge') showSide('harness'); else if (k === 'updates') runCmd('library'); else showSide('explorer'); });
 
   // ------------------------------------------------------------ model picker (title bar dropdown)
   function drawModelPick() {

@@ -255,6 +255,26 @@ class Server(unittest.TestCase):
         st, _ = self.stream("/api/qa/scan", {"root": os.path.dirname(ROOT)})
         self.assertEqual(st, 403)
 
+    def test_model_updates_endpoint_and_seen(self):
+        saved = server.hub.check, server.hub.discover
+        try:
+            server.hub.check = lambda names, settings=None: {n: {"state": "current"} for n in names}
+            server.hub.discover = lambda kind, settings=None, limit=48: []
+            st, j = request("GET", "/api/hub/updates")
+            self.assertEqual(st, 200)
+            self.assertIn("updates", j)
+            self.assertIn("new_models", j)
+            for _ in range(100):
+                if not server.hub.UPDATES.busy:
+                    break
+                time.sleep(0.02)
+            st, j = post("/api/hub/seen", {"ids": ["a/b"]})
+            self.assertEqual((st, j.get("ok")), (200, True))
+            st, _ = request("POST", "/api/hub/updates", {})
+            self.assertEqual(st, 403)  # needs the Studio header like every POST
+        finally:
+            server.hub.check, server.hub.discover = saved
+
     def test_model_picks_listed(self):
         st, j = request("GET", "/api/hub/picks")
         self.assertEqual(st, 200)

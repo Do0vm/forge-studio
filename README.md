@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/Do0vm/forge-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/Do0vm/forge-studio/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B%20stdlib%20only-f5e30f?labelColor=141418)
-![tests](https://img.shields.io/badge/tests-50%20passing-3dff6a?labelColor=141418)
+![tests](https://img.shields.io/badge/tests-58%20passing-3dff6a?labelColor=141418)
 ![models](https://img.shields.io/badge/models-Ollama%20%C2%B7%20Claude%20%C2%B7%20offline%20demo-3ccfff?labelColor=141418)
 
 ![Node graph](docs/img/graph.png)
@@ -25,11 +25,12 @@ Code editors show code one file at a time. Questions about architecture don't fi
 | **QA & debug (3D)** | Scans the project and scores it per discipline: cybersecurity, UI/accessibility, system design, stability/debugging, testing, docs, dependencies and performance. Each discipline is a pillar filled to its score (green ready, white partial, red needs work), with findings orbiting its base. The side panel lists what each one still needs, file and line; click to open it, or hand the findings to the AI. **Run tests** finds and runs the project's test command in the terminal. |
 | **Terminal** | A PowerShell or cmd terminal in the bottom panel, in the project folder: history, Ctrl+C to stop a command and everything it started, `cd` that sticks. You type the commands; the AI has no access to it. |
 | **Agent thinking** | Models that think out loud (Qwen3, DeepSeek R1, gpt-oss, Claude with thinking on) stream their reasoning into a collapsible block above the answer. Behind the 3D views, a faint terminal logs what the agent is doing as it happens: the request, the context sent, the thinking, the answer, each proposed edit. |
-| **Model library** | The GGUF models on your disk, where they live and how much room they take. Search Hugging Face, see each quantisation's size and whether it fits this PC (GPU, part in RAM, or too big), install it, **check for updates** (compares the file hash with the one on Hugging Face), **update** or **replace** one model with another, and delete. Downloads queue, retry and resume. |
+| **Model library** | The GGUF models on your disk, where they live and how much room they take. Search Hugging Face, see each quantisation's size and whether it fits this PC (GPU, part in RAM, or too big), install it, **check for updates** (compares the file hash with the one on Hugging Face), **update** or **replace** one model with another, and delete. Downloads queue, retry and resume. **Discover** shelves (trending, new this month, fits your GPU, coding, DeepSeek, uncensored, vision, embeddings) show what's worth fetching, filtered to what fits this PC, with one-click install of the best quant for your hardware. |
 | **AI live view** | Each request opens a 3D view of what the AI is doing: the files sent as context (numbered nodes feeding a wireframe core), the wait for the first token, the token stream (particles out of the core), and a green target lock on every file it proposes to edit. The readouts show phase, time to first token, tokens, rate, and whether data stayed local or went to Anthropic. It visualises the request Studio sees, not the model's internals. |
 | **Folder browser** | Built in: step through drives and folders and open a project. No Windows dialog needed. |
 | **Safe edits** | The AI has no tools. It proposes changes as SEARCH/REPLACE blocks. You review each one as a diff and apply it to the editor, and nothing reaches disk until you save. Every save keeps a backup. |
 | **Models manager** | Start/stop Ollama on demand, download models with progress, unload from memory, delete. Claude status and sign-in help. |
+| **Model updates** | While Studio is open it checks every installed model every 6 hours: the model file's hash on disk against Hugging Face or the Ollama registry (Ollama doesn't need to be running). Updates show as a badge on the Library icon, a green status-bar item and a toast; **Update all** queues them. A green dot marks new trending models you haven't seen. |
 | **Harness Forge link** | Lists the Forge's agent projects, opens one as a workspace, shows its graph or 3D map, and runs its behaviour tests through the Forge. From the Forge's STUDIO page, one click opens any project here. |
 | **Editor** | Tabs, breadcrumbs, syntax highlighting for ~20 languages, find, go to line, comment toggle, indent, find in files, quick open (Ctrl+P), command palette (Ctrl+Shift+P). |
 
@@ -63,7 +64,7 @@ Requirements: Python 3.10+ and a browser with WebGL. Optional: [Ollama](https://
 
 Local models: point **Settings > Models folder** at a big drive (Studio reads `OLLAMA_MODELS` if it is already set), then use **Model library** to search and install. The Ollama that Studio starts uses that folder.
 
-Tests: `python -m unittest discover -s tests` (50 tests: analysis, host and origin checks, workspace confinement, secret handling, save conflicts and backups, chat and thinking streams, QA rules and scoring, terminal exit codes and `cd`, cross-site terminal refusal, Hugging Face quant parsing, default-file installs and repo-id checks).
+Tests: `python -m unittest discover -s tests` (58 tests: analysis, host and origin checks, workspace confinement, secret handling, save conflicts and backups, chat and thinking streams, QA rules and scoring, terminal exit codes and `cd`, cross-site terminal refusal, Hugging Face quant parsing, default-file installs and repo-id checks, update checks by hash, the update watcher and Discover sizing).
 
 ## Safety model
 
@@ -76,7 +77,7 @@ Tests: `python -m unittest discover -s tests` (50 tests: analysis, host and orig
 | AI proposes, you decide | No tools, no shell, no file access for the model. Edits are diffs you apply, then save. |
 | Saves are reversible | A file changed on disk since you opened it triggers a conflict prompt. Every overwrite keeps a timestamped backup in `data/history`. |
 | Terminal is yours only | It runs what you type, one command at a time, in the folder you choose. The model can't reach it. It sits behind the same POST guards as everything else, so another website can't send it commands. Closing Studio stops anything still running. |
-| Hugging Face only when you ask | The library talks to huggingface.co only when you search, open a repo, check for updates or install. Downloads go through Ollama into your models folder. |
+| Hugging Face: on request, plus one update check | The library talks to huggingface.co when you search, open a repo, browse Discover or install. While Studio is open it also checks for model updates every 6 hours; that sends only the names of your installed models' repos to Hugging Face and the Ollama registry. Nothing downloads by itself: updates wait for you. Downloads go through Ollama into your models folder. |
 | Nothing runs in the background | Ollama starts only when you press Start, and Studio stops only the Ollama it started. In app-window mode the server exits a minute after the window closes. Nothing is added to Windows startup. |
 
 ## Honest limits

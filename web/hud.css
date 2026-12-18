@@ -147,3 +147,21 @@ html,body{font:12.5px/1.5 var(--ui);letter-spacing:.01em}
 .ljob .progress{margin:6px 0}
 .lpick{height:auto!important;padding:5px 6px!important}.lpick .nm{white-space:normal}
 select{background:#000;color:#fff;border:1px solid #3a3a3a;font:inherit;padding:3px 6px}
+
+/* ---- model updates + discover */
+#activity .badge.up{background:#f2f2f2;color:#000;border-radius:0}
+#activity .newdot,.newdot{position:absolute;right:9px;top:9px;width:7px;height:7px;background:var(--gr);box-shadow:0 0 8px var(--gr)}
+.newdot.in{position:static;display:inline-block;margin-left:4px;vertical-align:middle;width:6px;height:6px}
+#statusbar .si.upd{color:#000!important;background:var(--gr)!important;border-color:var(--gr)!important;font-weight:700}
+.toast.act{cursor:pointer;border-left-color:var(--gr)!important}.toast.act::after{content:"  OPEN ›";color:var(--gr);letter-spacing:.1em}
+.lupdsec{border:1px solid #2a2a2a;padding:8px 10px}.lupdsec.has{border-color:var(--gr);box-shadow:inset 3px 0 0 var(--gr)}
+.ldseg{display:flex;flex-wrap:wrap;margin:8px 0 10px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.dcard{border:1px solid #2a2a2a;padding:9px 10px;display:flex;flex-direction:column;gap:5px;min-width:0;position:relative}
+.dcard:hover{border-color:#6a6a6a}.dcard.have{border-color:rgba(61,255,106,.35)}
+.dcard::before{content:"";position:absolute;left:-1px;top:-1px;width:7px;height:7px;border-left:1px solid #fff;border-top:1px solid #fff}
+.dtop{display:flex;gap:6px;align-items:flex-start}.dname{flex:1;color:#fff;word-break:break-all;cursor:pointer;font-weight:600}.dname:hover{text-decoration:underline}
+.dtags{display:flex;flex-wrap:wrap;gap:4px}.dacts{display:flex;gap:6px;align-items:center;margin-top:auto}
+.pill.new{color:#000!important;background:var(--gr);border-color:var(--gr)!important;font-weight:700}
+.lq.best{background:var(--grd);box-shadow:inset 2px 0 0 var(--gr)}
+input[type=checkbox],input[type=radio]{accent-color:#3dff6a}

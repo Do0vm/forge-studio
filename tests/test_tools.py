@@ -1,10 +1,12 @@
 """Forge Studio tests for the v0.2 tools: QA scan, terminal sessions, model hub helpers and the <think> tag router.
 Offline only (no Hugging Face or Ollama calls). Standard library only:  python -m unittest discover -s tests
 """
+import json
 import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -266,6 +268,149 @@ class Terminal(unittest.TestCase):
     def test_stdin_is_closed(self):
         _, _, end = self.run_cmd(f'& "{sys.executable}" -c "import sys; print(repr(sys.stdin.read()))"')
         self.assertEqual(end["code"], 0)
+
+
+def fake_models_dir(root, models):
+    """Ollama-style models folder: manifests/<host>/<ns>/<repo>/<tag> with a model layer of the given digest."""
+    for name, digest in models.items():
+        host, ns, rep, tag = name
+        p = os.path.join(root, "manifests", host, ns, rep)
+        os.makedirs(p, exist_ok=True)
+        man = {"layers": [{"mediaType": hub.MODEL_LAYER, "digest": "sha256:" + digest, "size": 1000},
+                          {"mediaType": "application/vnd.ollama.image.template", "digest": "sha256:t", "size": 10}]}
+        with open(os.path.join(p, tag), "w", encoding="utf-8") as fh:
+            json.dump(man, fh)
+
+
+class Updates(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="studio-upd-")
+        self.models = os.path.join(self.tmp, "models")
+        fake_models_dir(self.models, {("hf.co", "unsloth", "Qwen3.5-9B-GGUF", "Q4_K_M"): "aaa",
+                                      ("hf.co", "huihui-ai", "Gemma-GGUF", "latest"): "bbb",
+                                      ("registry.ollama.ai", "library", "qwen3", "8b"): "ccc"})
+        self.S = {"models_dir": self.models}
+        self.saved = {k: getattr(hub, k) for k in ("_get", "repo", "registry_digest", "discover", "default_digest")}
+
+        def no_network(*a, **k):
+            raise AssertionError("no network in tests")
+        hub._get = no_network
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            setattr(hub, k, v)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_local_models_read_from_manifests_without_ollama(self):
+        local = hub.local_models(self.S)
+        self.assertEqual(sorted(local), ["hf.co/huihui-ai/Gemma-GGUF:latest", "hf.co/unsloth/Qwen3.5-9B-GGUF:Q4_K_M", "qwen3:8b"])
+        self.assertEqual(local["qwen3:8b"]["digest"], "ccc")
+        self.assertEqual(local["qwen3:8b"]["size"], 1010)
+
+    def test_check_compares_file_hashes_on_both_sources(self):
+        quants = {"unsloth/Qwen3.5-9B-GGUF": [dict(quant="Q4_K_M", sha="NEWER", default=True)],
+                  "huihui-ai/Gemma-GGUF": [dict(quant="Q4_K", sha="bbb", default=True)]}
+        hub.repo = lambda rid: dict(quants=quants[rid], updated="2026-12-18T00:00:00")
+        hub.registry_digest = lambda name: "ccc" if name == "qwen3:8b" else None
+        res = hub.check(sorted(hub.local_models(self.S)) + ["missing:1b"], self.S)
+        self.assertEqual(res["hf.co/unsloth/Qwen3.5-9B-GGUF:Q4_K_M"]["state"], "update")
+        self.assertEqual(res["hf.co/huihui-ai/Gemma-GGUF:latest"]["state"], "current")  # untagged = the repo's default file
+        self.assertEqual(res["qwen3:8b"]["state"], "current")
+        self.assertIn("Ollama library", res["qwen3:8b"]["how"])
+        self.assertEqual(res["missing:1b"]["state"], "error")
+
+    def test_watcher_checks_once_remembers_and_marks(self):
+        calls = []
+        hub_check = hub.check
+        try:
+            hub.check = lambda names, settings=None: calls.append(list(names)) or {n: dict(state="update" if "Qwen" in n else "current") for n in names}
+            hub.discover = lambda kind, settings=None, limit=48: [dict(id="a/new-9B", fit="gpu"), dict(id="b/huge", fit="too_big")]
+            w = hub.Updates()
+            w.get(self.tmp, self.S)
+            for _ in range(100):
+                if not w.busy:
+                    break
+                time.sleep(0.02)
+            v = w.get(self.tmp, self.S)
+            self.assertEqual(len(calls), 1)  # not stale yet: no second check
+            self.assertEqual(v["updates"], ["hf.co/unsloth/Qwen3.5-9B-GGUF:Q4_K_M"])
+            self.assertEqual(v["new_models"], [])  # first run: what is trending now counts as seen
+            self.assertGreater(v["next_at"], time.time() + hub.Updates.EVERY - 60)
+            w.mark("hf.co/unsloth/Qwen3.5-9B-GGUF:Q4_K_M")
+            self.assertEqual(w.get(self.tmp, self.S)["updates"], [])
+            with open(os.path.join(self.tmp, "updates.json"), encoding="utf-8") as fh:
+                st = json.load(fh)
+            st["trend"].append("c/fresh-4B")
+            with open(os.path.join(self.tmp, "updates.json"), "w", encoding="utf-8") as fh:
+                json.dump(st, fh)
+            self.assertEqual(w.get(self.tmp, self.S)["new_models"], ["c/fresh-4B"])
+            w.seen(["c/fresh-4B"])
+            self.assertEqual(w.get(self.tmp, self.S)["new_models"], [])
+        finally:
+            hub.check = hub_check
+
+    def test_watcher_keeps_last_answer_when_offline(self):
+        hub_check = hub.check
+        try:
+            w = hub.Updates()
+            with open(os.path.join(self.tmp, "updates.json"), "w", encoding="utf-8") as fh:
+                json.dump({"results": {"qwen3:8b": {"state": "update"}}, "next_at": 0}, fh)
+            hub.check = lambda names, settings=None: {n: dict(state="error", note="offline") for n in names}
+            hub.discover = lambda *a, **k: (_ for _ in ()).throw(OSError("offline"))
+            w.get(self.tmp, self.S)
+            for _ in range(100):
+                if not w.busy:
+                    break
+                time.sleep(0.02)
+            v = w.get(self.tmp, self.S)
+            self.assertEqual(v["updates"], ["qwen3:8b"])  # the earlier answer stays
+            self.assertTrue(v["results"]["qwen3:8b"]["stale"])
+            self.assertLess(v["next_at"], time.time() + hub.Updates.RETRY + 60)  # retries in 30 min, not 6 h
+        finally:
+            hub.check = hub_check
+
+
+class Discover(unittest.TestCase):
+    def test_parse_params(self):
+        self.assertEqual(hub.parse_params("Qwen4-35B-A3B-GGUF"), (35.0, 3.0))
+        self.assertEqual(hub.parse_params("Qwen3.5-9B-GGUF"), (9.0, None))
+        self.assertEqual(hub.parse_params("gemma-4-E4B-it"), (8.0, None))
+        self.assertEqual(hub.parse_params("Mixtral-8x7B-v0.1"), (56.0, None))
+        self.assertEqual(hub.parse_params("Qwen3-0.6B"), (0.6, None))
+        self.assertEqual(hub.parse_params("loyal-6gb"), (None, None))
+        self.assertEqual(hub.parse_params("DeepSeek-V4.1-Flash-1214-GGUF"), (None, None))
+        self.assertEqual(hub.parse_params("Llama-4bit-Q4"), (None, None))
+
+    def test_best_quant(self):
+        hw = dict(vram=8.0, ram=16.0)
+        q = lambda name, gb, split=False: dict(quant=name, size=int(gb * 1e9), split=split, ollama="x", fit=hub.fit(int(gb * 1e9), hw))
+        self.assertEqual(hub.best_quant([q("Q2_K", 3), q("Q4_K_M", 5.5), q("Q8_0", 9.5)], hw), "Q4_K_M")
+        self.assertEqual(hub.best_quant([q("Q4_K_M", 18), q("UD-Q3_K_XL", 13.5), q("UD-Q2_K_XL", 11)], hw), "UD-Q3_K_XL")
+        self.assertEqual(hub.best_quant([q("UD-IQ1_S", 21.3)], hw), None)
+        self.assertEqual(hub.best_quant([q("Q4_K_M", 5.5, split=True)], hw), None)  # split files may not load in Ollama
+        nameless = q("Q4_K", 5.5)
+        nameless["ollama"] = None
+        self.assertEqual(hub.best_quant([nameless], hw), None)
+
+    def test_discover_sizes_filters_and_marks_installed(self):
+        rows = [dict(id="unsloth/Qwen3.5-9B-GGUF", downloads=10, likes=2, createdAt="2026-12-10T00:00:00.000Z", pipeline_tag="text-generation", trendingScore=50),
+                dict(id="x/Big-70B-GGUF", downloads=5, likes=1, createdAt="2024-01-01T00:00:00.000Z", pipeline_tag="text-generation", trendingScore=40),
+                dict(id="x/Picture-Maker", pipeline_tag="text-to-image", trendingScore=90),
+                dict(id="x/nomic-embed-v2-GGUF", pipeline_tag="feature-extraction", trendingScore=30)]
+        saved = hub._get, hub.hardware, hub.local_models
+        try:
+            hub._get = lambda url, timeout=20: [dict(r) for r in rows]
+            hub.hardware = lambda: dict(vram=8.0, ram=16.0, gpu="test")
+            hub.local_models = lambda settings=None: {"hf.co/unsloth/Qwen3.5-9B-GGUF:Q4_K_M": {}}
+            items = hub.discover("trending")
+            self.assertEqual([i["id"] for i in items], ["unsloth/Qwen3.5-9B-GGUF", "x/Big-70B-GGUF"])  # no image or embedding models
+            self.assertTrue(items[0]["installed"])
+            self.assertEqual(items[0]["fit"], "gpu")
+            self.assertEqual(items[1]["fit"], "too_big")
+            self.assertEqual([i["id"] for i in hub.discover("gpu")], ["unsloth/Qwen3.5-9B-GGUF"])
+            self.assertEqual([i["id"] for i in hub.discover("embedding")], ["x/nomic-embed-v2-GGUF"])
+        finally:
+            hub._get, hub.hardware, hub.local_models = saved
 
 
 if __name__ == "__main__":

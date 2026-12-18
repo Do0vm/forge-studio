@@ -264,6 +264,10 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"picks": picks()})
             if u.path == "/api/hub/jobs":
                 return self._json({"jobs": hub.JOBS.list()})
+            if u.path == "/api/hub/updates":
+                return self._json(hub.UPDATES.get(DATA, S))
+            if u.path == "/api/hub/discover":
+                return self._json({"items": hub.discover(q.get("kind", "trending")[:20], S)})
             if u.path == "/api/term/state":
                 t = term.session(q.get("id"), q.get("cwd") or (S["roots"][0] if S["roots"] else None))
                 return self._json({"id": t.id, "cwd": t.cwd, "busy": t.busy(), "history": t.history[:100], "shell": S.get("term_shell", "powershell")})
@@ -377,6 +381,10 @@ class H(BaseHTTPRequestHandler):
             return hub.JOBS.cancel(b.get("id"))
         if path == "/api/hub/clear":
             return hub.JOBS.clear()
+        if path == "/api/hub/updates":
+            return hub.UPDATES.get(DATA, S, force=True)
+        if path == "/api/hub/seen":
+            return hub.UPDATES.seen([str(i) for i in (b.get("ids") or [])][:200])
         if path == "/api/term/kill":
             return {"ok": term.session(b.get("id")).kill()}
         if path == "/api/forge/evals":
@@ -477,6 +485,7 @@ DEFAULT_PICKS = [
     dict(repo="unsloth/Qwen3.5-9B-GGUF", quant="Q4_K_M", why="Best all-rounder that fits an 8 GB GPU"),
     dict(repo="unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF", quant="Q4_K_M", why="DeepSeek R1 reasoning, distilled to 8B"),
     dict(repo="unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF", quant="UD-IQ3_XXS", why="Coding model; MoE, so it runs part-in-RAM at usable speed"),
+    dict(repo="openbmb/MiniCPM5-15B-A2.5B-GGUF", quant="Q4_K_M", why="MoE with 2.5B active: fast even when part of it runs in RAM"),
 ]
 
 
@@ -594,7 +603,9 @@ def main():
 
 
 def _after_job(j):
-    """A replace that finished: if the chat was using the old model, move it to the new one."""
+    """A download that finished: that model is current now. A replace: if the chat was using the old model, move it
+    to the new one."""
+    hub.UPDATES.mark(j["name"], removed=j.get("old") if j["kind"] == "replace" else None)
     if j["kind"] == "replace" and j.get("old") and S.get("model") == "ollama/" + j["old"]:
         S["model"] = "ollama/" + j["name"]
         save_settings()
