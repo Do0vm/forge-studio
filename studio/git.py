@@ -34,6 +34,13 @@ def toplevel(root):
         return None
 
 
+def _rel(root, top):
+    """The workspace folder relative to the repo root. Both sides go through realpath: a folder given by its 8.3 short
+    name (C:\\Users\\RUNNER~1\\...) must still match the long path git reports."""
+    rel = os.path.relpath(os.path.realpath(root), top).replace("\\", "/")
+    return "" if rel == "." else rel
+
+
 CODES = {"M": "modified", "A": "added", "D": "deleted", "R": "renamed", "C": "copied", "U": "conflict", "?": "untracked", "!": "ignored", "T": "type changed"}
 
 
@@ -67,7 +74,7 @@ def status(root):
         files.append(dict(path=path, orig=orig, x=x, y=y, staged=x not in " ?!", unstaged=y not in " " and x != "?" or x == "?",
                           status="untracked" if x == "?" else st))
     return {"repo": True, "root": top, "branch": branch or "(no branch)", "upstream": upstream, "ahead": ahead, "behind": behind,
-            "files": files[:2000], "truncated": len(files) > 2000, "workspace_rel": os.path.relpath(root, top).replace("\\", "/") if root != top else ""}
+            "files": files[:2000], "truncated": len(files) > 2000, "workspace_rel": _rel(root, top)}
 
 
 def _clip(text):

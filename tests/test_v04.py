@@ -106,6 +106,19 @@ class Git(unittest.TestCase):
         self.assertEqual([f["path"] for f in gitm.changed_paths(sub)], ["main.py"])
         self.assertEqual(sorted(f["path"] for f in gitm.changed_paths(self.d)), ["README.md", "app/main.py"])
 
+    def test_changed_paths_from_a_short_8_3_path(self):
+        if os.name != "nt":
+            self.skipTest("8.3 names are a Windows thing")
+        import ctypes
+        long_dir = os.path.join(self.d, "application-folder-with-a-long-name")
+        write(long_dir, {"main.py": "print('d')\n"})
+        buf = ctypes.create_unicode_buffer(1024)
+        n = ctypes.windll.kernel32.GetShortPathNameW(long_dir, buf, 1024)
+        short = buf.value if n else ""
+        if not short or os.path.basename(short).lower() == os.path.basename(long_dir).lower():
+            self.skipTest("short names are turned off on this drive")
+        self.assertEqual([f["path"] for f in gitm.changed_paths(short)], ["main.py"])
+
     def test_not_a_repo(self):
         d = tempfile.mkdtemp(prefix="studio-nogit-")
         try:

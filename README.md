@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/Do0vm/forge-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/Do0vm/forge-studio/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.10%2B%20stdlib%20core-f5e30f?labelColor=141418)
-![tests](https://img.shields.io/badge/tests-89%20passing-3dff6a?labelColor=141418)
+![tests](https://img.shields.io/badge/tests-90%20passing-3dff6a?labelColor=141418)
 ![models](https://img.shields.io/badge/models-Ollama%20%C2%B7%20Claude%20%C2%B7%20offline%20demo-3ccfff?labelColor=141418)
 
 ![3D node graph](docs/img/graph3d.png)
@@ -81,7 +81,7 @@ If Harness Forge sits next to Studio (`../agent-forge` or `../harness-forge-os`)
 
 Local models: point **Settings > Models folder** at a big drive (Studio reads `OLLAMA_MODELS` if it is already set), then use **Model library** to search and install. The Ollama that Studio starts uses that folder.
 
-Tests: `python -m unittest discover -s tests` (89 tests: analysis, host and origin checks, workspace confinement, secret handling, save conflicts and backups, chat and thinking streams, QA rules and scoring, terminal exit codes and `cd`, cross-site terminal refusal, Hugging Face quant parsing, default-file installs and repo-id checks, update checks by hash, the update watcher and Discover sizing; and for v0.4: git status, diffs, staging, commits and discard-with-backup, paths outside the repo refused, codebase search and that secrets are never indexed, the bake-off graders and code sandbox, read-only SQL, thinking stripped from answers, the harness advisor, training sets built from the harness's own prompt (rule order, record look-ups, closing replies that never claim a declined action was done) and schema checks, training and Ollama import fallbacks, the results file under concurrent reads, and keyboard input reaching a program in the real terminal).
+Tests: `python -m unittest discover -s tests` (90 tests: analysis, host and origin checks, workspace confinement, secret handling, save conflicts and backups, chat and thinking streams, QA rules and scoring, terminal exit codes and `cd`, cross-site terminal refusal, Hugging Face quant parsing, default-file installs and repo-id checks, update checks by hash, the update watcher and Discover sizing; and for v0.4: git status, diffs, staging, commits and discard-with-backup, paths outside the repo refused, codebase search and that secrets are never indexed, the bake-off graders and code sandbox, read-only SQL, thinking stripped from answers, the harness advisor, training sets built from the harness's own prompt (rule order, record look-ups, closing replies that never claim a declined action was done) and schema checks, training and Ollama import fallbacks, the results file under concurrent reads, and keyboard input reaching a program in the real terminal).
 
 ## Safety model
 
